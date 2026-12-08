@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_error_empty_file">فایل خالی است</string>
+    <string name="import_error_file_too_big">حجم فایل بیش از %1$d مگابایت است — مطمئنید متن است؟</string>
+    <string name="import_error_text_file_too_big">این فایل متنی برای متن تله‌پرامپتر بیش از حد بزرگ است</string>
+    <string name="import_error_legacy_doc">فرمت قدیمی .doc (Word 97–2003) پشتیبانی نمی‌شود. فایل را با فرمت .docx یا .pdf ذخیره کنید.</string>
+    <string name="import_error_encrypted">این سند رمز دارد. رمز آن را بردارید و دوباره باز کنید.</string>
+    <string name="import_error_unknown_zip">این فایل فشرده است، اما فایل DOCX یا ODT نیست</string>
+    <string name="import_error_no_text">متنی در فایل پیدا نشد</string>
+    <string name="import_error_not_text">این فایل متنی نیست</string>
+    <string name="import_error_pasted_too_long">این متن بیش از حد طولانی است</string>
+    <string name="import_error_text_too_long_count">متن خیلی طولانی است: %1$d هزار کاراکتر. همگام تا %2$d هزار کاراکتر می‌پذیرد.</string>
+    <string name="import_error_text_too_long_max">متن خیلی طولانی است: همگام تا %1$d هزار کاراکتر می‌پذیرد.</string>
+    <string name="import_error_not_rtf">این فایل RTF نیست</string>
+    <string name="import_error_zip_too_many_files">تعداد فایل‌های داخل این آرشیو بیش از حد زیاد است</string>
+    <string name="import_error_zip_too_large">حجم این آرشیو پس از باز شدن بیش از حد زیاد است</string>
+    <string name="import_error_unsafe">سند خراب یا ناامن است</string>
+    <string name="import_error_not_docx">فایل word/document.xml در آن نیست — این یک سند Word نیست</string>
+    <string name="import_error_not_odt">فایل content.xml در آن نیست — این یک سند ODT نیست</string>
+    <string name="import_error_pdf_unsupported">این نسخه‌ی Android هنوز نمی‌تواند متن PDF را بخواند. به جایش فایل DOCX یا TXT باز کنید.</string>
+    <string name="import_error_pdf_password">این PDF رمز دارد</string>
+    <string name="import_error_pdf_scan">این PDF لایه‌ی متنی ندارد — به نظر می‌رسد اسکن است. پشتیبانی از اسکن به‌زودی اضافه می‌شود.</string>
+    <string name="import_error_open_failed">فایل باز نشد</string>
+    <string name="import_error_read_failed">فایل خوانده نشد: %1$s</string>
+    <string name="import_error_generic">وارد کردن ناموفق بود</string>
+
+    <string name="import_warning_pdf_paragraphs">پاراگراف‌ها از روی خطوط PDF بازسازی شدند — بررسی کنید متن درست تقسیم شده باشد.</string>
+    <plurals name="import_warning_docx_tables">
+        <item quantity="one">این سند یک جدول دارد: خانه‌های آن به ترتیب و به صورت متن ساده نمایش داده می‌شوند.</item>
+        <item quantity="other">این سند %1$d جدول دارد: خانه‌های آن‌ها به ترتیب و به صورت متن ساده نمایش داده می‌شوند.</item>
+    </plurals>
+
+    <string name="import_title_shared">متن اشتراک‌گذاری‌شده</string>
+    <string name="import_title_clipboard">از کلیپ‌بورد</string>
+
+    <string name="import_opening">در حال باز کردن…</string>
+    <string name="import_nothing">چیزی برای وارد کردن نیست</string>
+    <string name="import_clipboard_empty">متنی در کلیپ‌بورد نیست</string>
+
+    <string name="main_mic_blocked">دسترسی میکروفون مسدود است — آن را در مجوزهای اپلیکیشن فعال کنید</string>
+    <string name="main_open_app_failed">باز کردن %1$s ممکن نشد</string>
+    <string name="main_no_words">هیچ کلمه‌ای در متن نیست</string>
+
+    <string name="script_cd_edit">ویرایش</string>
+    <string name="script_stats">≈ %1$s · %2$s · %3$s</string>
+    <string name="script_setup_mic">اجازه‌ی میکروفون را بدهید تا همگام صدای شما را بشنود</string>
+    <string name="script_setup_a11y">سرویس همگام را در دسترس‌پذیری روشن کنید — وگرنه هنگام ضبط نمی‌تواند صدای شما را بشنود</string>
+    <string name="script_action_overlay">روی دوربین</string>
+    <string name="script_action_rehearse">تمرین</string>
+    <string name="script_delete_title">حذف متن؟</string>
+    <string name="script_delete_message">«%1$s» از کتابخانه حذف می‌شود. فایل اصلی روی گوشی شما باقی می‌ماند.</string>
+
+    <string name="sample_title">نمونه</string>
+    <string name="sample_script"># متن نمونه\n\nسلام! امروز نشان می‌دهم این تله‌پرامپتر چطور صدای شما را دنبال می‌کند و متن را خودش جلو می‌برد تا دیگر لازم نباشد دنبالش بدوید.\n\n**چند خط بخوانید**، به دوربین نگاه کنید و دوباره نگاهی به متن بیندازید. اگر تپق زدید و جمله را از اول گفتید، متن خودش به ابتدای همان جمله برمی‌گردد.\n\n[مکث، لبخند] و اگر ساکت شوید، متن خیلی ساده منتظر شما می‌ماند.\n\nحالا خواندن این پاراگراف را روی دوربین، Instagram یا TikTok امتحان کنید — تله‌پرامپتر حتی موقع ضبط ویدیو هم به صدای شما گوش می‌دهد.</string>
+</resources>

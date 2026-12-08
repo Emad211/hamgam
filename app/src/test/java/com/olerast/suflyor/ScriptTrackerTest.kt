@@ -3,41 +3,41 @@ package com.olerast.suflyor
 import com.olerast.suflyor.doc.Paragraph
 import com.olerast.suflyor.doc.ScriptDocument
 import com.olerast.suflyor.script.ScriptLayout
-import com.olerast.suflyor.script.TextNorm
+import com.olerast.suflyor.script.ScriptModel
+import com.olerast.suflyor.script.SpeechLang
 import com.olerast.suflyor.track.ScriptTracker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScriptTrackerTest {
-    private val script = """
-        Привет! Сегодня я расскажу, как выбрать первый дрон для съёмки путешествий и не переплатить.
-        Главное правило простое: сначала решите, что именно вы хотите снимать, а уже потом смотрите на камеру.
-        Если вы снимаете пейзажи, важнее стабилизация и время полёта. Если спорт, нужна скорость и хороший трекинг.
-        [Показать три модели] Теперь сравним три модели, которые чаще всего покупают новички.
-        Первая модель лёгкая и складная, её можно взять в ручную кладь и не регистрировать.
-        Вторая модель тяжелее, зато камера у неё снимает в десять бит и лучше вытягивает закаты.
-        Третья модель самая дорогая, но у неё есть датчики препятствий со всех сторон.
-        Если вы только начинаете, берите первую модель и потратьте сэкономленное на запасные аккумуляторы.
-        И напоследок: перед полётом всегда проверяйте правила съёмки в стране, куда едете.
-    """.trimIndent()
+    private val fa = SpeechLang.FA
 
     private val model = ScriptLayout.build(
-        ScriptDocument("t", "test", script.lines().map { Paragraph(it) }),
+        ScriptDocument("t", "test", TrackerSimulation.FA_SCRIPT.map { Paragraph(it) }),
         phraseMode = true,
+        lang = fa,
     )
     private val words = model.tokens.filter { it.spoken }.map { it.norm }
 
+    private fun said(m: ScriptModel = model): List<String> =
+        m.tokens.filter { it.spoken }.map { TrackerSimulation.faAsrForm(m.displayText.substring(it.start, it.end)) }
+
     /** Simulates a streaming recognizer: the hypothesis grows word by word, the tracker sees the last words. */
-    private fun read(tracker: ScriptTracker, said: List<String>, history: MutableList<String>): List<Int> {
+    private fun read(tracker: ScriptTracker, saidWords: List<String>, history: MutableList<String>): List<Int> {
         val positions = mutableListOf<Int>()
-        for (w in said) {
-            history += TextNorm.normalizeWord(w)
+        for (w in saidWords) {
+            history += fa.words(w)
             tracker.onHypothesis(history.takeLast(16))
             positions += tracker.position
         }
         return positions
     }
+
+    private fun read(tracker: ScriptTracker, asrText: String, history: MutableList<String>) =
+        read(tracker, asrText.split(" "), history)
+
+    private fun tracker(m: ScriptModel = model) = ScriptTracker(m.tokens, fa)
 
     private fun idx(word: String, from: Int = 0): Int {
         val i = words.subList(from, words.size).indexOf(word)
@@ -47,22 +47,24 @@ class ScriptTrackerTest {
 
     @Test
     fun followsExactReading() {
-        val t = ScriptTracker(model.tokens)
-        read(t, words, mutableListOf())
+        val t = tracker()
+        read(t, said(), mutableListOf())
         assertEquals(words.size, t.position)
     }
 
     @Test
     fun toleratesWrongEndingsDroppedWordsAndFillers() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
+        val fillers = listOf("اِم", "یعنی", "خب")
+        var fillerIdx = 0
         val noisy = mutableListOf<String>()
-        words.forEachIndexed { i, w ->
+        said().forEachIndexed { i, w ->
             when {
                 i % 7 == 3 -> Unit // dropped by the recognizer
-                i % 5 == 1 && w.length > 5 -> noisy += w.dropLast(1) + "и" // wrong ending
+                i % 5 == 1 && w.length > 4 && ' ' !in w -> noisy += TrackerSimulation.faWrongForm(w)
                 else -> noisy += w
             }
-            if (i % 9 == 4) noisy += "э"
+            if (i % 9 == 4) noisy += fillers[fillerIdx++ % fillers.size]
         }
         read(t, noisy, mutableListOf())
         assertTrue("position ${t.position} of ${words.size}", t.position >= words.size - 2)
@@ -70,12 +72,12 @@ class ScriptTrackerTest {
 
     @Test
     fun staysPutOnSilenceAndOffScriptTalk() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(10), history)
+        read(t, said().take(10), history)
         val before = t.position
-        read(t, "ой подождите секундочку телефон звонит извините".split(" "), history)
-        assertEquals(before, t.position)
+        val trail = read(t, "ببخشید یه لحظه صبر کنید گوشیم داره زنگ می خوره", history)
+        assertTrue("moved: $trail", trail.all { it == before })
         t.onHypothesis(history.takeLast(16)) // same hypothesis again = silence
         assertEquals(before, t.position)
     }
@@ -83,44 +85,45 @@ class ScriptTrackerTest {
     @Test
     fun noJumpsOnScatteredCommonScriptWords() {
         // Frequent words of this script, said out of order, must not send the reader anywhere.
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(20), history)
+        read(t, said().take(20), history)
         val before = t.position
-        val trail = read(t, "модель и камера если вы модель а у неё и не модель".split(" "), history)
+        val trail = read(t, "مدل و دوربین اگه شما مدل ولی اون هم مدل نه دوربین", history)
         assertTrue("jumped: $trail", trail.all { it == before })
     }
 
     @Test
     fun retakeOfTheLineJustRead() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        val lineStart = idx("как")
-        val lineEnd = idx("путешествий") + 1
-        read(t, words.take(lineEnd), history)
+        val lineStart = idx("چطور")
+        val lineEnd = idx("ندید") + 1
+        read(t, said().take(lineEnd), history)
         assertEquals(lineEnd, t.position)
-        read(t, words.subList(lineStart, lineStart + 4), history)
+        read(t, said().subList(lineStart, lineStart + 4), history)
         assertEquals(lineStart + 4, t.position)
     }
 
     @Test
     fun retakeOfShortLineStartingWithFunctionWords() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        val lineStart = idx("уже") - 1 // "а уже потом смотрите на камеру."
-        val sentenceEnd = idx("камеру") + 1
-        read(t, words.take(sentenceEnd), history)
-        read(t, words.subList(lineStart, lineStart + 5), history)
+        val lineStart = idx("ورزش") - 1 // "اگه ورزش و حرکته، سرعت و ردیابی قوی لازم دارید."
+        assertTrue(model.tokens.filter { it.spoken }[lineStart].anchor)
+        val sentenceEnd = idx("دارید") + 1
+        read(t, said().take(sentenceEnd), history)
+        read(t, said().subList(lineStart, lineStart + 5), history)
         assertEquals(lineStart + 5, t.position)
     }
 
     @Test
     fun retakeFarBack() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(idx("регистрировать") + 1), history)
-        val restart = idx("главное")
-        val trail = read(t, words.subList(restart, restart + 5), history)
+        read(t, said().take(idx("نداره") + 1), history)
+        val restart = idx("قانون")
+        val trail = read(t, said().subList(restart, restart + 5), history)
         assertEquals(restart + 5, t.position)
         // On the way it never lands anywhere else.
         assertTrue("trail $trail", trail.all { it >= restart || it == trail.first() })
@@ -128,33 +131,33 @@ class ScriptTrackerTest {
 
     @Test
     fun skipsABlockFarAhead() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(12), history)
+        read(t, said().take(12), history)
         val before = t.position
-        val target = idx("третья")
-        val trail = read(t, words.subList(target, target + 6), history)
+        val target = idx("سوم") - 1 // "مدل سوم گرون‌ترین گزینه‌ست"
+        val trail = read(t, said().subList(target, target + 6), history)
         assertEquals(target + 6, t.position)
         assertTrue("wandered: $trail", trail.all { it == before || it >= target })
     }
 
     @Test
     fun returnsToPreviousLineAfterTwoWords() {
-        // Reading "сначала решите, что именно…", the reader goes back to the line above: "Главное правило простое:".
-        val t = ScriptTracker(model.tokens)
+        // Reading "اول مشخص کنید دقیقاً…", the reader goes back to the line above: "قانون اصلی خیلی ساده‌ست:".
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(idx("именно")), history)
-        val lineStart = idx("главное")
-        read(t, words.subList(lineStart, lineStart + 2), history)
+        read(t, said().take(idx("دقیقا")), history)
+        val lineStart = idx("قانون")
+        read(t, said().subList(lineStart, lineStart + 2), history)
         assertEquals(lineStart + 2, t.position)
     }
 
     @Test
     fun oneWordAndTheStartOfTheNextAreEnoughNearby() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(idx("именно")), history)
-        val lineStart = idx("главное")
+        read(t, said().take(idx("دقیقا")), history)
+        val lineStart = idx("قانون")
         history += words[lineStart]
         t.onHypothesis(history.takeLast(16))
         t.onHypothesis((history + words[lineStart + 1].take(3)).takeLast(16))
@@ -163,22 +166,23 @@ class ScriptTrackerTest {
 
     @Test
     fun skipsToNextLineAfterTwoWords() {
-        // "Если вы | снимаете пейзажи," — the reader drops the rest of the line and starts the next one.
-        val t = ScriptTracker(model.tokens)
+        // "و | زمان پرواز مهم‌تره. اگه ورزش…" — the reader drops the rest of the line and starts the next sentence: "اگه ورزش".
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(idx("снимаете")), history)
-        val next = idx("важнее")
-        read(t, words.subList(next, next + 2), history)
+        read(t, said().take(idx("زمان")), history)
+        val next = idx("ورزش") - 1
+        assertTrue(model.tokens.filter { it.spoken }[next].anchor)
+        read(t, said().subList(next, next + 2), history)
         assertEquals(next + 2, t.position)
     }
 
     @Test
     fun skipsAPhraseNearby() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(12), history)
-        val target = idx("пейзажи")
-        read(t, words.subList(target, target + 5), history)
+        read(t, said().take(12), history)
+        val target = idx("منظره")
+        read(t, said().subList(target, target + 5), history)
         assertEquals(target + 5, t.position)
     }
 
@@ -190,8 +194,9 @@ class ScriptTrackerTest {
         var off = 0
         var checks = 0
         val len = 8
+        val spokenSaid = said()
         repeat(200) {
-            val t = ScriptTracker(model.tokens)
+            val t = tracker()
             val history = mutableListOf<String>()
             var truePos = 0
             repeat(6) {
@@ -200,15 +205,15 @@ class ScriptTrackerTest {
                     r < 55 -> Unit
                     r < 72 -> truePos += 5 + rnd.nextInt(36)
                     r < 90 -> truePos -= 3 + rnd.nextInt(28)
-                    else -> read(t, listOf("так", "сейчас", "секунду"), history)
+                    else -> read(t, TrackerSimulation.FA_OFF_TALK, history)
                 }
                 truePos = truePos.coerceIn(0, words.size - len)
-                // Recognizer noise: every word has a 12% chance to be lost and a 15% chance to get a wrong ending.
-                val heard = words.subList(truePos, truePos + len).mapNotNull { w ->
+                // Recognizer noise: 12% lost, 15% wrong Persian suffix on words longer than 4 chars.
+                val heard = spokenSaid.subList(truePos, truePos + len).mapNotNull { w ->
                     val x = rnd.nextInt(100)
                     when {
                         x < 12 -> null
-                        x < 27 && w.length > 4 -> w.dropLast(1) + "ы"
+                        x < 27 && w.length > 4 && ' ' !in w -> TrackerSimulation.faWrongForm(w)
                         else -> w
                     }
                 }
@@ -218,7 +223,7 @@ class ScriptTrackerTest {
                 if (kotlin.math.abs(t.position - truePos) > 1) off++
             }
         }
-        println("random sessions: off track after $off of $checks segments")
+        println("FA random sessions: off track after $off of $checks segments")
         assertTrue("off track after $off of $checks segments", off <= checks * 3 / 100)
     }
 
@@ -230,7 +235,7 @@ class ScriptTrackerTest {
         val rnd = java.util.Random(7)
         val needed = mutableListOf<Int>()
         repeat(300) {
-            val t = ScriptTracker(model.tokens)
+            val t = tracker()
             val history = mutableListOf<String>()
             val from = 6 + rnd.nextInt(words.size - 20)
             read(t, words.take(from), history)
@@ -249,39 +254,56 @@ class ScriptTrackerTest {
         }
         val avg = needed.filter { it < 99 }.average()
         val lost = needed.count { it == 99 }
-        println("neighbouring line: %.2f words on average, not found within 6 words: %d of %d".format(avg, lost, needed.size))
+        println("FA neighbouring line: %.2f words on average, not found within 6 words: %d of %d".format(avg, lost, needed.size))
         assertTrue("average $avg", avg <= 2.6)
         assertTrue("lost $lost", lost <= needed.size / 20)
     }
 
     @Test
     fun partiallySpokenLastWordMovesEarly() {
-        val t = ScriptTracker(model.tokens)
+        val t = tracker()
         val history = mutableListOf<String>()
-        read(t, words.take(6), history)
-        assertEquals(6, t.position)
-        t.onHypothesis((history + words[6].take(3)).takeLast(16))
-        assertEquals(7, t.position)
-        history += words[6]
+        val i = idx("مسافرتی")
+        read(t, said().take(i), history)
+        assertEquals(i, t.position)
+        t.onHypothesis((history + words[i].take(3)).takeLast(16))
+        assertEquals(i + 1, t.position)
+        history += words[i]
         t.onHypothesis(history.takeLast(16))
-        assertEquals(7, t.position)
+        assertEquals(i + 1, t.position)
     }
 
     @Test
     fun stageDirectionsAreNotExpected() {
-        assertTrue(model.tokens.any { !it.spoken && it.norm == "показать" })
-        assertTrue("показать" !in words)
+        assertTrue(model.tokens.any { !it.spoken && it.norm == "نشون" })
+        assertTrue("نشون" !in words)
     }
 
     @Test
-    fun latinWordsMatchRussianRecognition() {
-        assertEquals("ютуб", TextNorm.normalizeWord("YouTube"))
-        assertEquals("инстаграм", TextNorm.normalizeWord("Instagram"))
-        assertEquals("еж", TextNorm.normalizeWord("Ёж"))
-        assertEquals("замок", TextNorm.normalizeWord("замо́к"))
-        assertTrue(TextNorm.similarity("сделал", "сделали") >= ScriptTracker.MATCH_SIM)
-        assertTrue(TextNorm.similarity("дома", "домой") >= ScriptTracker.MATCH_SIM)
-        assertTrue(TextNorm.similarity("камера", "дрон") < ScriptTracker.MATCH_SIM)
+    fun persianNormalizationWeightsAndSimilarity() {
+        assertEquals("کتاب", fa.normalize("كِتاب"))
+        assertEquals("یادگیری", fa.normalize("يادگيري"))
+        assertEquals("درباره", fa.normalize("دربارۀ"))
+        assertEquals("ابی", fa.normalize("آبی"))
+        assertEquals("1234", fa.normalize("۱۲۳۴"))
+        assertEquals(listOf("می", "خوام", "هیچ", "وقت", "کتاب", "ها"), fa.words("می‌خوام هیچ‌وقت کتاب‌ها"))
+
+        for (w in listOf("و", "در", "می", "آن", "آنها", "آره", "این", "که")) {
+            assertEquals(w, 0.2f, fa.weight(fa.normalize(w), fa.isForeign(w)))
+        }
+        assertTrue(fa.isForeign("Instagram"))
+        assertEquals(0f, fa.weight(fa.normalize("Instagram"), fa.isForeign("Instagram")))
+        assertEquals(0f, fa.weight(fa.normalize("۱۴۰۵"), false))
+
+        for ((a, b) in listOf(
+            "صدا" to "سدا", "تلفن" to "طلفن", "قانون" to "غانون", "ضبط" to "ذبت", "حرف" to "هرف",
+            "دوربین" to "دوربینها", "ساختم" to "ساخت", "میخوام" to "خوام", "گرفتیم" to "گرفتم",
+        )) {
+            assertTrue("$a/$b", fa.similarity(a, b) >= ScriptTracker.MATCH_SIM)
+        }
+        for ((a, b) in listOf("دوربین" to "پهپاد", "پرواز" to "باتری")) {
+            assertTrue("$a/$b", fa.similarity(a, b) < ScriptTracker.MATCH_SIM)
+        }
     }
 
     @Test
@@ -290,50 +312,82 @@ class ScriptTrackerTest {
             ScriptDocument(
                 "t", "test",
                 listOf(
-                    Paragraph("Цена [без доставки [Пауза] и всё."),
-                    Paragraph("Открою скобку [ здесь, а закрою в другом абзаце."),
-                    Paragraph("Конец ] абзаца. Потом [Показать товар] говорим дальше."),
+                    Paragraph("قیمت [بدون ارسال [مکث] و تمام."),
+                    Paragraph("کروشه رو [ اینجا باز می‌کنم و تو پاراگراف بعدی می‌بندم."),
+                    Paragraph("آخر ] پاراگراف. بعد [نشون دادن محصول] ادامه می‌دیم."),
                 ),
             ),
             phraseMode = false,
+            lang = fa,
         )
         val spoken = m.tokens.filter { it.spoken }.map { it.norm }
-        assertTrue("без" in spoken && "доставки" in spoken)
-        assertTrue("пауза" !in spoken)
-        assertTrue("здесь" in spoken && "конец" in spoken)
-        assertTrue("показать" !in spoken && "товар" !in spoken)
-        assertTrue("говорим" in spoken)
+        assertTrue("بدون" in spoken && "ارسال" in spoken)
+        assertTrue("مکث" !in spoken)
+        assertTrue("اینجا" in spoken && "اخر" in spoken)
+        assertTrue("نشون" !in spoken && "محصول" !in spoken)
+        assertTrue("ادامه" in spoken)
     }
 
     @Test
     fun numbersDoNotStallFollowing() {
         val doc = ScriptDocument(
             "t", "test",
-            listOf(Paragraph("Бюджет проекта составил 12 345 678 рублей, а срок сдачи перенесли на 2027 год без штрафов.")),
+            listOf(Paragraph("بودجه پروژه ۱۲ ۳۴۵ ۶۷۸ تومان شد و تاریخ تحویل رفت سال ۱۴۰۵ بدون جریمه.")),
         )
-        val m = ScriptLayout.build(doc, phraseMode = false)
-        val t = ScriptTracker(m.tokens)
+        val m = ScriptLayout.build(doc, phraseMode = false, lang = fa)
+        val t = tracker(m)
         val spoken = m.tokens.filter { it.spoken }.map { it.norm }
         // The recognizer spells numbers out; the tracker must keep following across them.
-        val said = listOf(
-            "бюджет", "проекта", "составил", "двенадцать", "миллионов", "триста", "рублей", "а", "срок", "сдачи",
-            "перенесли", "на", "две", "тысячи", "двадцать", "седьмой", "год", "без", "штрафов",
+        read(
+            t,
+            "بودجه پروژه دوازده میلیون و سیصد و چهل و پنج هزار و ششصد و هفتاد و هشت تومان شد و تاریخ تحویل رفت سال هزار و چهارصد و پنج بدون جریمه",
+            mutableListOf(),
         )
-        read(t, said, mutableListOf())
         assertEquals(spoken.size, t.position)
     }
 
     @Test
     fun longScriptStaysFast() {
-        val para = script.lines().map { Paragraph(it) }
-        val big = ScriptLayout.build(ScriptDocument("t", "test", List(40) { para }.flatten()), phraseMode = true)
-        val t = ScriptTracker(big.tokens)
-        val w = big.tokens.filter { it.spoken }.map { it.norm }
+        val para = TrackerSimulation.FA_SCRIPT.map { Paragraph(it) }
+        val big = ScriptLayout.build(ScriptDocument("t", "test", List(40) { para }.flatten()), phraseMode = true, lang = fa)
+        val t = tracker(big)
         val history = mutableListOf<String>()
         val started = System.nanoTime()
-        read(t, w.take(300), history)
+        read(t, said(big).take(300), history)
         val msPerUpdate = (System.nanoTime() - started) / 1e6 / 300
         assertEquals(300, t.position)
         assertTrue("%.1f ms per update".format(msPerUpdate), msPerUpdate < 25.0)
+    }
+
+    @Test
+    fun zwnjAndGluedWordsMatchSpaceSeparatedAsr() {
+        val m = ScriptLayout.build(
+            ScriptDocument("t", "test", listOf(Paragraph("امروز می‌خوام هیچ‌وقت کتاب‌ها رو جا نذارم و لرزشگیر دوربین رنگ‌ها رو عالی درمیاره."))),
+            phraseMode = false,
+            lang = fa,
+        )
+        val t = tracker(m)
+        read(
+            t,
+            "امروز می خوام هیچ وقت کتاب ها رو جا نذارم و لرزش گیر دوربین رنگ ها رو عالی در میاره",
+            mutableListOf(),
+        )
+        assertEquals(m.spokenTokens, t.position)
+    }
+
+    @Test
+    fun homophonesAndArabicFormsFollow() {
+        val m = ScriptLayout.build(
+            ScriptDocument("t", "test", listOf(Paragraph("صدای ضبط شده روی تلفن همراه با قانون جدید و حرف حساب بهتر می‌شه."))),
+            phraseMode = false,
+            lang = fa,
+        )
+        val t = tracker(m)
+        read(
+            t,
+            "سدای ذبت شده روی طلفن همراح با غانون جدید و هرف هساب بهتر می شه",
+            mutableListOf(),
+        )
+        assertEquals(m.spokenTokens, t.position)
     }
 }

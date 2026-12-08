@@ -321,7 +321,7 @@ class ImportersTest {
     fun builtInSampleInBothLanguages() {
         for ((dir, lang, bold) in listOf(
             Triple("values", SpeechLang.EN, "Read a couple of lines"),
-            Triple("values-ru", SpeechLang.RU, "Прочитай пару строк"),
+            Triple("values-fa", SpeechLang.FA, "چند خط بخوانید"),
         )) {
             val doc = MarkdownImporter.parse(resourceString(dir, "sample_script"), resourceString(dir, "sample_title"))
             assertEquals(Paragraph.Kind.HEADING, doc.paragraphs[0].kind)
@@ -330,8 +330,8 @@ class ImportersTest {
             assertTrue(doc.paragraphs[3].text.startsWith("["))
             assertEquals(lang, SpeechLang.detect(doc))
         }
-        // Lint isn't part of the build: every string of this area needs its Russian twin.
-        assertEquals(resourceNames("values"), resourceNames("values-ru"))
+        // Lint isn't part of the build: every string of this area needs its Persian twin.
+        assertEquals(resourceNames("values"), resourceNames("values-fa"))
     }
 
     private fun resourceElements(dir: String): List<Element> {

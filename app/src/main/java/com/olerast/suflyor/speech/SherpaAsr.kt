@@ -5,20 +5,20 @@ import com.k2fsa.sherpa.onnx.EndpointConfig
 import com.k2fsa.sherpa.onnx.EndpointRule
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineNeMoCtcModelConfig
+import com.k2fsa.sherpa.onnx.OnlineZipformer2CtcModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.olerast.suflyor.App
 import com.olerast.suflyor.script.SpeechLang
-import com.olerast.suflyor.script.TurkishNorm
 import java.util.Locale
 
 /**
- * Offline streaming recognizer: sherpa-onnx with a streaming Zipformer per language (int8, in assets). Russian:
- * alphacep's small model (~28 MB). English: icefall's LibriSpeech model of 2023-06-26 (~73 MB), which prints UPPER CASE.
- * Turkish: seda-v0.2-tiny (~7 MB, 0.32 s chunks), which prints lowercase spoken-form Turkish.
- * Other languages come as speech packs on disk ([createFromPack]): Kroko community models (1.28 s chunks).
+ * Offline streaming recognizer (sherpa-onnx, int8 models in assets). Persian: Shenava Koochik v1.0, a 114M streaming
+ * FastConformer CTC (~126 MB). English: icefall's LibriSpeech Zipformer of 2023-06-26 (~73 MB), which prints UPPER CASE.
+ * A custom model folder on the phone overrides the bundled one ([CustomModels]).
  * With "hotwords" on, words of the script are boosted through modified beam search (only for models with a BPE vocabulary).
  */
 class SherpaAsr private constructor(
@@ -54,7 +54,7 @@ class SherpaAsr private constructor(
         stream.acceptWaveform(samples, sampleRate)
         while (recognizer.isReady(stream)) recognizer.decode(stream)
         val rawText = recognizer.getResult(stream).text.trim()
-        val text = if (lang == SpeechLang.AR && rawText.isNotEmpty() && rawText.none { it in '\u0600'..'\u06FF' }) "" else rawText
+        val text = rawText
         if (recognizer.isEndpoint(stream)) {
             recognizer.reset(stream)
             lastText = ""
@@ -100,23 +100,30 @@ class SherpaAsr private constructor(
 
     companion object {
         /** @param hasBpeVocab the model ships a bpe.vocab, so script words can be encoded as hotwords. */
-        private class Model(val dir: String, val label: String, val hasBpeVocab: Boolean = true)
+        private class Model(val dir: String, val label: String, val hasBpeVocab: Boolean = true, val nemoCtc: Boolean = false)
 
         private fun modelFor(lang: SpeechLang) = when (lang) {
-            SpeechLang.RU -> Model("asr-ru", "Zipformer ru small int8")
             SpeechLang.EN -> Model("asr-en", "Zipformer en LibriSpeech 2023-06-26 int8")
-            SpeechLang.TR -> Model("asr-tr", "Zipformer tr seda-v0.2-tiny c16 int8", hasBpeVocab = false)
-            else -> null
+            SpeechLang.FA -> Model("asr-fa", "Shenava Koochik v1.0 streaming CTC int8", hasBpeVocab = false, nemoCtc = true)
         }
 
         /**
          * Loads the model of [lang] from assets (a second or two; call it off the main thread).
          * @param hotwords boost script words ([setBiasWords]); the app setting unless a caller (the benchmark) overrides it.
          */
-        fun create(context: Context, lang: SpeechLang = SpeechLang.RU, hotwords: Boolean = App.instance.settings.useHotwords): SherpaAsr {
-            // The lite APK has no models inside: every language, Russian too, comes from its speech pack.
+        fun create(context: Context, lang: SpeechLang = SpeechLang.FA, hotwords: Boolean = App.instance.settings.useHotwords): SherpaAsr {
+            // A model the user dropped into the custom folder wins over the bundled one.
+            CustomModels.find(context, lang)?.let { return createCustom(it, lang, hotwords) }
+            if (lang == SpeechLang.EN && com.olerast.suflyor.BuildConfig.EN_FROM_OBB) {
+                val dir = ObbModels.english(context) ?: throw SpeechPackMissing(lang)
+                return createFromFiles(dir, lang, "Zipformer en LibriSpeech 2023-06-26 int8 (store attachment)", "zipformer2", hotwords)
+            }
+            // The lite APK has no models inside: every language comes from its speech pack.
             val model = modelFor(lang)?.takeIf { SpeechPacks.isBundled(lang) } ?: return createFromPack(context, lang, hotwords)
             val dir = model.dir
+            if (model.nemoCtc) {
+                return createCtc(context.assets, "$dir/model.int8.onnx", "$dir/tokens.txt", nemo = true, lang, model.label, hotwords)
+            }
             // A model without a vocabulary can't encode hotwords: it runs as with the setting off.
             val bpe = hotwords && model.hasBpeVocab
             val config = OnlineRecognizerConfig(
@@ -151,6 +158,49 @@ class SherpaAsr private constructor(
             val recognizer = OnlineRecognizer(assetManager = context.assets, config = config)
             val desc = "sherpa-onnx, ${model.label}, ${config.decodingMethod}" + if (canEncodeHotwords) ", script words" else ""
             return SherpaAsr(recognizer, canEncodeHotwords, lang, desc, hotwords)
+        }
+
+        /**
+         * A streaming NeMo FastConformer CTC model from assets (Persian): one model.int8.onnx, greedy CTC decoding, no
+         * hotwords. 4 threads: the 114M encoder is the heaviest model in the app.
+         */
+        private fun createCtc(
+            assets: android.content.res.AssetManager?,
+            model: String,
+            tokens: String,
+            nemo: Boolean,
+            lang: SpeechLang,
+            label: String,
+            hotwords: Boolean,
+        ): SherpaAsr {
+            val config = OnlineRecognizerConfig(
+                featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
+                modelConfig = OnlineModelConfig(
+                    neMoCtc = if (nemo) OnlineNeMoCtcModelConfig(model = model) else OnlineNeMoCtcModelConfig(),
+                    zipformer2Ctc = if (nemo) OnlineZipformer2CtcModelConfig() else OnlineZipformer2CtcModelConfig(model = model),
+                    tokens = tokens,
+                    numThreads = 4,
+                    provider = "cpu",
+                ),
+                endpointConfig = EndpointConfig(
+                    rule1 = EndpointRule(false, 2.0f, 0.0f),
+                    rule2 = EndpointRule(true, 0.8f, 0.0f),
+                    rule3 = EndpointRule(false, 0.0f, 12.0f),
+                ),
+                enableEndpoint = true,
+                decodingMethod = "greedy_search",
+            )
+            val recognizer = OnlineRecognizer(assetManager = assets, config = config)
+            return SherpaAsr(recognizer, hotwordsEnabled = false, lang, "sherpa-onnx, $label, greedy_search", hotwords)
+        }
+
+        /** A model from the custom folder ([CustomModels]): a transducer, a NeMo CTC or a Zipformer2 CTC. */
+        private fun createCustom(m: CustomModels.Found, lang: SpeechLang, hotwords: Boolean): SherpaAsr = when (m.kind) {
+            CustomModels.Kind.TRANSDUCER -> createFromFiles(m.dir, lang, m.label, m.modelType, hotwords)
+            CustomModels.Kind.NEMO_CTC, CustomModels.Kind.ZIPFORMER2_CTC -> createCtc(
+                null, m.model!!.absolutePath, java.io.File(m.dir, "tokens.txt").absolutePath,
+                nemo = m.kind == CustomModels.Kind.NEMO_CTC, lang, m.label, hotwords,
+            )
         }
 
         /** The installed speech pack of [lang] (see [SpeechPacks]); [SpeechPackMissing] when there is none. */
@@ -210,31 +260,12 @@ class SherpaAsr private constructor(
     }
 }
 
-/**
- * The hotwords string for sherpa-onnx ("/"-separated) from script words: only words every piece of which is in the
- * model's BPE vocabulary, at most 1500.
- * - Russian: the vocabulary is lowercase Cyrillic, so plain Cyrillic words of 4+ letters.
- * - English: LibriSpeech pieces are UPPER CASE Latin plus an apostrophe piece, so words of A–Z and "'" with 4+ letters.
- *   The words come normalized (ScriptModel.biasWords), so stop words, numbers and Cyrillic are already gone.
- * - Turkish: lowercase Turkish letters with 4+ letters, as TurkishNorm prints them. Unused until the Turkish model
- *   ships a BPE vocabulary (see [create]).
- */
+/** The hotwords string for sherpa-onnx ("/"-separated) from script words: English only, at most 1500. */
 internal fun hotwordList(lang: SpeechLang, words: List<String>): String {
-    val usable = when (lang) {
-        SpeechLang.RU -> words.asSequence()
-            .map { it.lowercase(Locale.ROOT) }
-            .filter { w -> w.length >= 4 && w.all { it in 'а'..'я' || it == 'ё' } }
-        SpeechLang.EN -> words.asSequence()
-            .map { it.uppercase(Locale.ROOT) }
-            .filter { w -> w.count { it in 'A'..'Z' } >= 4 && w.all { it in 'A'..'Z' || it == '\'' } }
-        SpeechLang.TR -> words.asSequence()
-            .map { TurkishNorm.normalizeWord(it) }
-            .filter { w -> w.length >= 4 && w.all { it in 'a'..'z' || it in "çğıöşü" } }
-        SpeechLang.AR -> words.asSequence()
-            .map { com.olerast.suflyor.script.WordNorm.AR.normalizeWord(it) }
-            .filter { w -> w.length >= 3 && w.all { ch -> ch in '\u0621'..'\u064A' } }
-        // Speech packs ship no BPE vocabulary, so there is nothing to encode script words with.
-        else -> emptySequence()
-    }
-    return usable.distinct().take(1500).joinToString("/")
+    // Only the English model has a BPE vocabulary: LibriSpeech pieces are UPPER CASE Latin plus an apostrophe piece.
+    if (lang != SpeechLang.EN) return ""
+    return words.asSequence()
+        .map { it.uppercase(Locale.ROOT) }
+        .filter { w -> w.count { it in 'A'..'Z' } >= 4 && w.all { it in 'A'..'Z' || it == '\'' } }
+        .distinct().take(1500).joinToString("/")
 }

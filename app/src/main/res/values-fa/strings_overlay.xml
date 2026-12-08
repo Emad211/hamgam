@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_cd_lock">قفل: لمس‌ها به دوربین منتقل می‌شوند</string>
+    <string name="overlay_cd_close">بستن</string>
+    <string name="overlay_cd_unlock">باز کردن قفل پنجره</string>
+
+    <string name="overlay_status_starting">شروع…</string>
+    <string name="overlay_status_stopped">متوقف</string>
+    <string name="overlay_status_paused">مکث</string>
+    <string name="overlay_status_auto">سرعت</string>
+    <string name="overlay_status_mic_busy">میکروفون پر</string>
+    <string name="overlay_status_cant_hear">نمی‌شنود</string>
+    <string name="overlay_status_listening">می‌شنود</string>
+
+    <string name="overlay_toast_closed_a11y_off">پنجره‌ی همگام بسته شد: سرویس دسترس‌پذیری خاموش شد</string>
+
+    <string name="tile_label">همگام</string>
+    <string name="tile_subtitle_listening">در حال شنیدن</string>
+
+    <string name="notification_channel_session">اجرای همگام</string>
+    <string name="notification_session_title">همگام در حال شنیدن است</string>
+    <string name="notification_session_text">پنجره‌ی شناور روشن است</string>
+    <string name="notification_action_stop">توقف</string>
+
+    <string name="session_error_asr_failed">تشخیص گفتار بارگذاری نشد: %1$s</string>
+    <string name="session_error_rate_unsupported">میکروفون از %1$d Hz پشتیبانی نمی‌کند</string>
+    <string name="session_error_recorder_create">ساخت AudioRecord ممکن نشد: %1$s</string>
+    <string name="session_error_recorder_init">AudioRecord آماده نشد (احتمالاً مجوز میکروفون ندارد)</string>
+    <string name="session_error_record_start">شروع ضبط ممکن نشد: %1$s</string>
+    <string name="session_error_mic_busy">Android اجازه‌ی ضبط نداد — اپلیکیشن دیگری از میکروفون استفاده می‌کند</string>
+    <string name="session_error_mic_read">خطای خواندن میکروفون: %1$d</string>
+    <string name="session_error_audio_failed">پردازش صدا متوقف شد: %1$s</string>
+
+    <string name="key_name_volume_up">صدا +</string>
+    <string name="key_name_volume_down">صدا −</string>
+    <string name="key_name_space">فاصله</string>
+    <string name="key_name_dpad_center">مرکز D-pad</string>
+    <string name="key_name_next_track">آهنگ بعدی</string>
+    <string name="key_name_previous_track">آهنگ قبلی</string>
+    <string name="key_name_headset">دکمه‌ی هندزفری</string>
+    <string name="key_name_fast_forward">جلو بردن سریع</string>
+    <string name="key_name_rewind">عقب بردن سریع</string>
+    <string name="key_name_gamepad_a">دکمه‌ی A گیم‌پد</string>
+    <string name="overlay_status_error">خطا</string>
+    <string name="overlay_status_sound">با صدا</string>
+    <string name="overlay_cd_tune">اندازه‌ی متن، خطوط، پس‌زمینه، سرعت</string>
+    <string name="overlay_tune_font">متن</string>
+    <string name="overlay_tune_lines">خطوط</string>
+    <string name="overlay_tune_width">عرض</string>
+    <string name="overlay_tune_background">پس‌زمینه</string>
+    <string name="overlay_tune_speed">سرعت</string>
+    <string name="overlay_tune_margin_start">چپ</string>
+    <string name="overlay_tune_margin_end">راست</string>
+
+    <string name="session_error_pack_missing">برای %1$s به بسته‌ی گفتار نیاز است: تنظیمات ← دنبال کردن صدا ← زبان‌های گفتار</string>
+</resources>

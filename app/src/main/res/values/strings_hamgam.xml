@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hamgam's own strings (brand, maker, custom models, studio inbox). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings_speech_lang_name_fa">Persian</string>
+    <string name="settings_custom_model_hint">Your own model: put a sherpa-onnx streaming model (tokens.txt + .onnx files) in Android/data/%1$s/files/models/fa or models/en, and it replaces the built-in one. Delete the folder to go back.</string>
+    <string name="settings_link_maker">Made by Emad Karimi</string>
+    <string name="settings_link_upstream">Built on Suflyor by olerast67</string>
+    <string name="studio_imported">%1$d new script(s) from Studio</string>
+</resources>

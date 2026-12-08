@@ -30,10 +30,24 @@ class App : Application() {
         instance = this
         CrashLog.install(this)
         settings = Settings(this)
+        persianByDefault()
         engine = SessionEngine(this)
         scripts = ScriptRepository(this, settings)
         offerPdfImport()
         DiagLog.i("App started, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+    }
+
+    /**
+     * Hamgam speaks Persian first: on the first start the interface is set to Persian, whatever the phone's language.
+     * The person can switch to English in About → Language (the per-app language screen, Android 13+).
+     */
+    private fun persianByDefault() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("hamgam", MODE_PRIVATE)
+        if (prefs.getBoolean("locale_set", false)) return
+        val lm = getSystemService(android.app.LocaleManager::class.java) ?: return
+        if (lm.applicationLocales.isEmpty) lm.applicationLocales = android.os.LocaleList.forLanguageTags("fa")
+        prefs.edit().putBoolean("locale_set", true).apply()
     }
 
     /** Android is short of memory: with no session running, the speech model (tens of MB) is the thing to give back. */

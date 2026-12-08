@@ -15,7 +15,7 @@ import java.util.Random
 typealias Hearing = (rnd: Random, token: Token, surface: String) -> List<String>
 
 /**
- * Simulated reading sessions, the same for every language: the seeds and the segment logic of the Russian
+ * Simulated reading sessions, the same for every language: the seeds and the segment logic of
  * ScriptTrackerTest.randomSessionsStayOnTrack and wordsNeededToFindANeighbouringLine.
  */
 class TrackerSimulation(val lang: SpeechLang, lines: List<String>, private val offTalk: List<String>) {
@@ -99,17 +99,70 @@ class TrackerSimulation(val lang: SpeechLang, lines: List<String>, private val o
     }
 
     companion object {
-        val RU_SCRIPT = """
-            Привет! Сегодня я расскажу, как выбрать первый дрон для съёмки путешествий и не переплатить.
-            Главное правило простое: сначала решите, что именно вы хотите снимать, а уже потом смотрите на камеру.
-            Если вы снимаете пейзажи, важнее стабилизация и время полёта. Если спорт, нужна скорость и хороший трекинг.
-            [Показать три модели] Теперь сравним три модели, которые чаще всего покупают новички.
-            Первая модель лёгкая и складная, её можно взять в ручную кладь и не регистрировать.
-            Вторая модель тяжелее, зато камера у неё снимает в десять бит и лучше вытягивает закаты.
-            Третья модель самая дорогая, но у неё есть датчики препятствий со всех сторон.
-            Если вы только начинаете, берите первую модель и потратьте сэкономленное на запасные аккумуляторы.
-            И напоследок: перед полётом всегда проверяйте правила съёмки в стране, куда едете.
+        val FA_SCRIPT = """
+            سلام بچه‌ها! امروز می‌خوام بهتون بگم چطور اولین پهپاد مسافرتی خودتون رو انتخاب کنید و الکی پول اضافه ندید.
+            قانون اصلی خیلی ساده‌ست: اول مشخص کنید دقیقاً چه سبکی می‌خواید فیلم‌برداری کنید، بعدش برید سراغ دوربین و مشخصات.
+            اگه منظره‌های طبیعی می‌گیرید، لرزشگیر و زمان پرواز مهم‌تره. اگه ورزش و حرکته، سرعت و ردیابی قوی لازم دارید.
+            [نشون دادن سه مدل] حالا بیایید سه تا مدل محبوب رو مقایسه کنیم که تازه‌کارها بیشتر از همه می‌خرن.
+            مدل اول سبک و تاشوه، راحت می‌تونید بذاریدش توی کیف دستی هواپیما و هیچ‌وقت نیاز به ثبت‌نام نداره.
+            مدل دوم یکم سنگین‌تره، ولی دوربینش ۱۰ بیتی فیلم میگیره و رنگ‌های غروب رو خیلی بهتر درمیاره.
+            مدل سوم گرون‌ترین گزینه‌ست، اما از همه‌طرف سنسور تشخیص مانع داره و توی فضای بسته خیالتون راحته.
+            اگه تازه شروع کردید، همین مدل اول رو بگیرید و بقیه‌ی پولتون رو بذارید برای باتری‌های اضافه.
+            و نکته آخر: قبل از هر پرواز، همیشه قوانین فیلم‌برداری کشور مقصد رو چک کنید تا به دردسر نیفتید.
         """.trimIndent().lines()
+
+        val FA_OFF_TALK = listOf("خب", "صبر", "کن", "یه", "لحظه")
+
+        val FA_SPELL = mapOf("۱۰" to "ده", "10" to "ده")
+
+        val FA_SPLITS = mapOf(
+            "لرزشگیر" to listOf("لرزش", "گیر"),
+            "میگیره" to listOf("می", "گیره"),
+            "درمیاره" to listOf("در", "میاره"),
+            "بذاریدش" to listOf("بذارید", "ش"),
+        )
+
+        private val FA_HOMOPHONES = mapOf(
+            'ص' to 'س', 'س' to 'ص', 'ث' to 'س',
+            'ذ' to 'ز', 'ض' to 'ز', 'ظ' to 'ز', 'ز' to 'ذ',
+            'ط' to 'ت', 'ت' to 'ط',
+            'ح' to 'ه', 'ه' to 'ح',
+            'غ' to 'ق', 'ق' to 'غ',
+        )
+
+        /** What the Shenava recognizer prints for a script word: spaces instead of ZWNJ, numbers spelled out. */
+        fun faAsrForm(surface: String): String = FA_SPELL[surface] ?: surface.replace('\u200C', ' ')
+
+        /** A wrong Persian ending: suffix ها/های/م/ت/ش/ی/ه removed or added. */
+        fun faWrongForm(w: String): String = when {
+            w.endsWith("های") && w.length > 6 -> w.dropLast(3)
+            w.endsWith("ها") && w.length > 5 -> w.dropLast(2)
+            w.length > 4 && w.last() in "متشیه" -> w.dropLast(1)
+            else -> w + listOf("ها", "های", "م", "ت", "ش", "ی", "ه")[w.length % 7]
+        }
+
+        /** Swaps one homophone letter (ص/س/ث, ز/ذ/ض/ظ, ت/ط, ه/ح, ق/غ) when present. */
+        fun faHomophoneSwap(w: String): String {
+            for (i in w.indices) {
+                val rep = FA_HOMOPHONES[w[i]]
+                if (rep != null) return w.substring(0, i) + rep + w.substring(i + 1)
+            }
+            return w
+        }
+
+        /** Persian recognizer noise: 12% lost, 15% wrong endings, ZWNJ/glued splits, homophone swaps. */
+        val FA_NOISE: Hearing = { rnd, _, surface ->
+            val x = rnd.nextInt(100)
+            val w = faAsrForm(surface)
+            when {
+                x < 12 -> emptyList()
+                FA_SPELL.containsKey(surface) -> listOf(w)
+                x < 27 && surface.length > 4 -> listOf(faWrongForm(w))
+                FA_SPLITS[w] != null && x < 75 -> FA_SPLITS.getValue(w)
+                x < 45 -> listOf(faHomophoneSwap(w))
+                else -> listOf(w)
+            }
+        }
 
         /** The Russian script in English, with contractions (straight and curly), a hyphenated word and a stage direction. */
         val EN_SCRIPT = """
@@ -155,17 +208,46 @@ class TrackerSimulation(val lang: SpeechLang, lines: List<String>, private val o
             }
         }
 
-        val AR_SCRIPT = """
-            أهلاً بيكم يا جماعة! النهارده هنتكلم عن إزاي تختار أول درون لتصوير السفر والرحلات من غير ما تدفع فلوس كتير.
-            القاعدة الأساسية بسيطة جداً: قرر الأول إنت عايز تصور إيه بالظبط، وبعدين بص على مواصفات الكاميرا.
-            لو بتصور مناظر طبيعية، التثبيت ووقت الطيران أهم بكتير. إنما لو رياضة وحركة، يبقى محتاج سرعة وتتبع ممتاز.
-            [اعرض التلات موديلات] دلوقتي تعالوا نقارن بين تلات موديلات بيشتريهم المبتدئين دايماً.
-            الموديل الأول خفيف وبيطبق، تقدر تاخده معاك في شنطة الطيارة ومش محتاج تسجيل.
-            الموديل التاني أتقل شوية، بس الكاميرا بتاعته بتصور عشرة بت وبتطلع ألوان الغروب أحلى بكتير.
-            الموديل التالت هو أغلى واحد فيهم، لكن فيه حساسات ضد الصدمات من كل الاتجاهات.
-            لو لسه بتبدأ، هات الموديل الأول ووفر باقي الفلوس عشان تشتري بطاريات إضافية.
-            وفي الآخر: قبل ما تطير في أي بلد، راجع دايماً قوانين التصوير هناك عشان متعملش لنفسك مشكلة.
-        """.trimIndent().lines()
+    }
+}
+
+class PersianStressTest : TrackerStressTest() {
+    override val sim = TrackerSimulation(SpeechLang.FA, TrackerSimulation.FA_SCRIPT, TrackerSimulation.FA_OFF_TALK)
+    override val noise = TrackerSimulation.FA_NOISE
+
+    @Test
+    fun cleanSessionsStayOnTrack() {
+        val (off, checks) = sim.offTrack { rnd, _, surface ->
+            rnd.nextInt(100)
+            listOf(TrackerSimulation.faAsrForm(surface))
+        }
+        println("FA clean random sessions: off track after $off of $checks segments")
+        assertTrue("off track after $off of $checks segments", off == 0)
+    }
+
+    @Test
+    fun harshNoiseReport() {
+        val fillers = listOf("اِم", "یعنی", "خب")
+        val (off, checks) = sim.offTrack { rnd, _, surface ->
+            val x = rnd.nextInt(100)
+            if (x < 10) {
+                emptyList()
+            } else {
+                var w = TrackerSimulation.faAsrForm(surface)
+                val out = when {
+                    TrackerSimulation.FA_SPELL.containsKey(surface) -> mutableListOf(w)
+                    TrackerSimulation.FA_SPLITS[w] != null && rnd.nextInt(2) == 0 ->
+                        TrackerSimulation.FA_SPLITS.getValue(w).toMutableList()
+                    x < 22 && surface.length > 4 -> mutableListOf(TrackerSimulation.faWrongForm(w))
+                    x < 40 -> mutableListOf(TrackerSimulation.faHomophoneSwap(w))
+                    else -> mutableListOf(w)
+                }
+                if (rnd.nextInt(100) < 4) out += fillers[rnd.nextInt(fillers.size)]
+                out
+            }
+        }
+        println("FA harsh noise: off track after $off of $checks segments")
+        assertTrue("off track after $off of $checks segments", off <= checks / 10)
     }
 }
 
@@ -193,21 +275,6 @@ abstract class TrackerStressTest {
         println("$label neighbouring line: %.2f words on average, not found within 6 words: %d of %d".format(avg, lost, needed.size))
         assertTrue("average $avg", avg <= maxNeighbourWords)
         assertTrue("lost $lost", lost <= needed.size / 20)
-    }
-}
-
-class RussianStressTest : TrackerStressTest() {
-    override val sim = TrackerSimulation(SpeechLang.RU, TrackerSimulation.RU_SCRIPT, listOf("так", "сейчас", "секунду"))
-
-    // Every word has a 12% chance to be lost and a 15% chance to get a wrong ending.
-    override val noise: Hearing = { rnd, token, _ ->
-        val x = rnd.nextInt(100)
-        val w = token.norm
-        when {
-            x < 12 -> emptyList()
-            x < 27 && w.length > 4 -> listOf(w.dropLast(1) + "ы")
-            else -> listOf(w)
-        }
     }
 }
 
@@ -284,18 +351,3 @@ class EnglishDigitsStressTest : TrackerStressTest() {
     }
 }
 
-class EgyptianArabicStressTest : TrackerStressTest() {
-    override val sim = TrackerSimulation(SpeechLang.AR, TrackerSimulation.AR_SCRIPT, listOf("ثانيه", "واحده", "معلش"))
-    override val maxNeighbourWords = 2.8
-
-    // 12% chance a word is dropped, 15% chance a word > 4 letters gets an Arabic suffix/orthographic mutation.
-    override val noise: Hearing = { rnd, token, _ ->
-        val x = rnd.nextInt(100)
-        val w = token.norm
-        when {
-            x < 12 -> emptyList()
-            x < 27 && w.length > 4 -> listOf(w.dropLast(1) + "ه")
-            else -> listOf(w)
-        }
-    }
-}

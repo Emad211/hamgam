@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="common_cd_back">بازگشت</string>
+    <string name="common_cd_restart">برگشت به ابتدا</string>
+    <string name="common_cd_line_back">خط قبلی</string>
+    <string name="common_cd_line_forward">خط بعدی</string>
+    <string name="common_cd_pause">مکث</string>
+    <string name="common_cd_resume">ادامه</string>
+    <string name="common_cd_scroll_mode">حالت پیمایش: گفتار، سرعت یا صدا</string>
+    <string name="common_cancel">انصراف</string>
+    <string name="common_delete">حذف</string>
+    <string name="common_untitled">بدون عنوان</string>
+
+    <plurals name="words_count">
+        <item quantity="one">%d کلمه</item>
+        <item quantity="other">%d کلمه</item>
+    </plurals>
+
+    <string name="format_typed">متن</string>
+    <string name="format_sample">نمونه</string>
+
+    <string name="key_action_pause">مکث / ادامه</string>
+    <string name="key_action_back">خط قبلی</string>
+    <string name="key_action_forward">خط بعدی</string>
+    <string name="key_action_restart">برگشت به ابتدا</string>
+
+    <string name="camera_target_camera">دوربین</string>
+    <string name="camera_target_window_only">فقط پنجره</string>
+
+    <string name="start_problem_no_host">سرویس دسترس‌پذیری همگام را روشن کنید یا اجازه‌ی نمایش روی اپلیکیشن‌های دیگر را بدهید</string>
+    <string name="start_problem_window_failed">نمایش پنجره‌ی همگام ممکن نشد. سرویس دسترس‌پذیری همگام را بررسی کنید.</string>
+
+    <string name="speech_lang_auto">خودکار</string>
+</resources>

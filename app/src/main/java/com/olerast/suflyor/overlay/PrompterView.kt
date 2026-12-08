@@ -33,7 +33,7 @@ import kotlin.math.exp
 class PrompterView(context: Context) : View(context) {
     private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        typeface = Typeface.create(context.resources.getFont(com.olerast.suflyor.R.font.vazirmatn), 500, false)
     }
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT }
     private val markRect = RectF()
@@ -42,7 +42,7 @@ class PrompterView(context: Context) : View(context) {
     private var layout: StaticLayout? = null
 
     private val spokenSpan = ForegroundColorSpan(Color.argb(95, 255, 255, 255))
-    private val nextSpan = BackgroundColorSpan(Color.argb(120, 255, 176, 32))
+    private val nextSpan = BackgroundColorSpan(Color.argb(110, 52, 214, 195))
     private val noteColor = Color.argb(170, 140, 200, 255)
 
     /** Lines of already-read text kept visible above the reading line. */
@@ -246,6 +246,6 @@ class PrompterView(context: Context) : View(context) {
         const val LINE_SPACING = 1.12f
         const val SMOOTH_MS = 150f
         const val MANUAL_HOLD_MS = 3000L
-        val ACCENT: Int = Color.rgb(255, 176, 32)
+        val ACCENT: Int = Color.rgb(52, 214, 195)
     }
 }

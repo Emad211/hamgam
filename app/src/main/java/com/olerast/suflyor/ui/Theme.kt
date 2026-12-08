@@ -10,7 +10,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.olerast.suflyor.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -23,9 +26,9 @@ object Palette {
     val Text = Color(0xFFF2F2F4)
     val TextSecondary = Color(0xFFA1A1AA)
     val TextMuted = Color(0xFF6E6E77)
-    val Accent = Color(0xFFFFB020)
-    val OnAccent = Color(0xFF241800)
-    val AccentSoft = Color(0xFF3A2C0C)
+    val Accent = Color(0xFF34D6C3)
+    val OnAccent = Color(0xFF002420)
+    val AccentSoft = Color(0xFF0B3632)
     val Success = Color(0xFF46D778)
     val Danger = Color(0xFFFF5A5A)
 }
@@ -56,16 +59,24 @@ private val colors = darkColorScheme(
     onError = Color.Black,
 )
 
+/** Vazirmatn: one typeface for Persian and Latin, so mixed lines look like one voice. */
+val Vazirmatn = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_bold, FontWeight.SemiBold),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
 private val type = Typography(
-    headlineMedium = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp),
-    headlineSmall = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp),
-    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 23.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    labelLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-    labelMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+    headlineMedium = TextStyle(fontFamily = Vazirmatn, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, lineHeight = 36.sp),
+    headlineSmall = TextStyle(fontFamily = Vazirmatn, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, lineHeight = 30.sp),
+    titleLarge = TextStyle(fontFamily = Vazirmatn, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = Vazirmatn, fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 23.sp),
+    bodyLarge = TextStyle(fontFamily = Vazirmatn, fontSize = 16.sp, lineHeight = 23.sp),
+    bodyMedium = TextStyle(fontFamily = Vazirmatn, fontSize = 14.sp, lineHeight = 20.sp),
+    labelLarge = TextStyle(fontFamily = Vazirmatn, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontFamily = Vazirmatn, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontFamily = Vazirmatn, fontSize = 12.sp, fontWeight = FontWeight.Medium),
 )
 
 private val shapes = Shapes(

@@ -1,6 +1,17 @@
 # Changelog
 
-All notable changes to Suflyor. Versions follow `versionName` in `app/build.gradle.kts`; each release's notes are taken from its section here.
+All notable changes to Hamgam (and, below 1.0, to Suflyor, the app it is built on). Versions follow `versionName` in `app/build.gradle.kts`; each release's notes are taken from its section here.
+
+## 1.0 — Hamgam
+
+First release of Hamgam by Emad Karimi, built on Suflyor 0.18.
+
+- Persian voice following: Shenava Koochik streaming model inside the app, Persian word rules (ی/ک forms, half-space,
+  «می/نمی», homophones, numbers, fillers), Persian picked automatically from the script.
+- Persian interface by default (English in About → Language), right-to-left layout, Vazirmatn typeface, turquoise theme.
+- Two languages only, Persian and English: smaller APK, no speech packs.
+- Bring your own model: a sherpa-onnx streaming model in Android/data/com.emadbuilds.hamgam/files/models/fa (or en).
+- Studio inbox: scripts pushed from the PC (tools/studio/push-script.ps1) are imported on resume; same title replaces.
 
 ## 0.18 — 2026-12-08
 

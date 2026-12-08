@@ -374,7 +374,8 @@ private fun VoicePage(onInstallSpeechPack: () -> Unit) {
         // The model is built with or without hints: reload it now, not at the next language change.
         app.engine.onRecognizerSettingChanged()
     }
-    SpeechPacksSection(onInstallSpeechPack)
+    // Bring your own model: see CustomModels.
+    Hint(stringResource(R.string.settings_custom_model_hint, androidx.compose.ui.platform.LocalContext.current.packageName))
 }
 
 @Composable
@@ -519,23 +520,9 @@ private fun AdvancedPage() {
 private fun HelpPage() {
     val context = LocalContext.current
     // Links open in the browser: the app itself has no internet permission.
-    LinkRow(stringResource(R.string.settings_link_poll), stringResource(R.string.settings_link_poll_hint)) {
-        openUrl(context, ContributeLinks.INTERNET_POLL)
-    }
-    LinkRow(stringResource(R.string.settings_link_phone_report), stringResource(R.string.settings_link_phone_report_hint)) {
-        openUrl(
-            context,
-            ContributeLinks.phoneReport(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME),
-        )
-    }
-    LinkRow(stringResource(R.string.settings_link_translate), stringResource(R.string.settings_link_translate_hint)) {
-        openUrl(context, ContributeLinks.TRANSLATIONS)
-    }
-    LinkRow(stringResource(R.string.settings_link_tasks), stringResource(R.string.settings_link_tasks_hint)) {
-        openUrl(context, ContributeLinks.TASKS)
-    }
-    LinkRow(stringResource(R.string.settings_link_donate), stringResource(R.string.settings_link_donate_hint)) {
-        openUrl(context, "$REPO_URL/blob/main/DONATE.md")
+    LinkRow(stringResource(R.string.settings_link_maker), ContributeLinks.MAKER) { openUrl(context, ContributeLinks.MAKER) }
+    LinkRow(stringResource(R.string.settings_link_issue), stringResource(R.string.settings_link_issue_hint)) {
+        openUrl(context, "$REPO_URL/issues/new")
     }
 }
 
@@ -550,11 +537,9 @@ private fun AboutPage(onJournal: () -> Unit) {
     }
     LinkRow(stringResource(R.string.journal_title), stringResource(R.string.settings_log_hint), onJournal)
     // Links open in the browser: the app itself has no internet permission.
-    LinkRow(stringResource(R.string.settings_link_site), SITE_URL) { openUrl(context, SITE_URL) }
+    LinkRow(stringResource(R.string.settings_link_maker), ContributeLinks.MAKER) { openUrl(context, ContributeLinks.MAKER) }
     LinkRow(stringResource(R.string.settings_link_code), REPO_URL) { openUrl(context, REPO_URL) }
-    LinkRow(stringResource(R.string.settings_link_issue), stringResource(R.string.settings_link_issue_hint)) {
-        openUrl(context, "$REPO_URL/issues/new/choose")
-    }
+    LinkRow(stringResource(R.string.settings_link_upstream), ContributeLinks.UPSTREAM) { openUrl(context, ContributeLinks.UPSTREAM) }
     Hint(stringResource(R.string.settings_about_license))
     Hint(stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME))
 }
@@ -565,7 +550,6 @@ private fun AboutPage(onJournal: () -> Unit) {
 private const val AUTO = "auto"
 
 private const val REPO_URL = ContributeLinks.REPO
-private const val SITE_URL = "https://olerast67.github.io/voice-teleprompter-android/"
 
 /** Timed and sound scrolling speed, shared by Settings, the script screen, the floating window and the prompter. */
 const val MIN_WPM = 60
@@ -601,11 +585,8 @@ private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
 /** Language name for running text ("now: English"); the pills use the names written in their own language. */
 @StringRes
 fun speechLangName(lang: SpeechLang): Int = when (lang) {
-    SpeechLang.RU -> R.string.settings_speech_lang_name_ru
+    SpeechLang.FA -> R.string.settings_speech_lang_name_fa
     SpeechLang.EN -> R.string.settings_speech_lang_name_en
-    SpeechLang.TR -> R.string.settings_speech_lang_name_tr
-    // Pack languages are named by Locale in speechLangDisplayName; this resource is never shown for them.
-    else -> R.string.settings_speech_lang_name_en
 }
 
 /** Which action waits for a key press on the settings screen (MainActivity routes the next key here). */

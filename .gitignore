@@ -30,3 +30,5 @@ keystore.properties
 # Built apps
 *.apk
 *.aab
+app/src/main/assets/asr-fa/*.onnx
+app/src/main/assets/asr-fa/tokens.txt

@@ -22,7 +22,7 @@ import kotlin.math.abs
  * [lang] must be the language the tokens were built for (ScriptModel.lang) and the hypothesis normalized with
  * (SpeechLang.words): it decides fillers, word similarity and forms, and how recognized words are prepared.
  */
-class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLang.RU) {
+class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLang.FA) {
     /** Indices (in the full token list) of words expected to be spoken. */
     private val spokenIdx: IntArray = tokens.indices.filter { tokens[it].spoken }.toIntArray()
     private val words: Array<String> = Array(spokenIdx.size) { tokens[spokenIdx[it]].norm }
@@ -439,6 +439,6 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         const val MAX_GAP = 2
 
         /** Word forms of one Russian word usually share the first five letters. Other languages: [SpeechLang.stem]. */
-        fun stem(w: String): String = SpeechLang.RU.stem(w)
+        fun stem(w: String): String = if (w.length > 5) w.substring(0, 5) else w
     }
 }

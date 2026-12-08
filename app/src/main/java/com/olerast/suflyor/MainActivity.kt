@@ -53,6 +53,7 @@ import com.olerast.suflyor.ui.toEditableText
 import com.olerast.suflyor.doc.ScriptArchive
 import com.olerast.suflyor.script.SpeechLang
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -170,6 +171,51 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         readiness = checkReadiness()
         PrompterAccessibilityService.stateListeners += a11yListener
+        importStudioInbox()
+    }
+
+    /**
+     * Content Studio inbox: scripts pushed from the PC with adb (tools/studio/push-script.ps1) land in
+     * Android/data/<package>/files/inbox. Each file (.md, .txt, .docx...) is imported on resume; a script with the same
+     * title is replaced in place, so a reworked script for the same video never piles up as copies. The newest file
+     * ends up open. Imported files move to inbox/done.
+     */
+    private fun importStudioInbox() {
+        val inbox = File(getExternalFilesDir(null) ?: return, "inbox")
+        if (!inbox.isDirectory) {
+            inbox.mkdirs()
+            return
+        }
+        val files = inbox.listFiles { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part") }
+            .orEmpty().sortedBy { it.lastModified() }
+        if (files.isEmpty()) return
+        val done = File(inbox, "done").apply { mkdirs() }
+        Thread {
+            val docs = files.mapNotNull { f ->
+                runCatching {
+                    DocumentImporter.checkSize(
+                        DocumentImporter.import(f.readBytes(), f.name, null, f.nameWithoutExtension) { b, t -> PdfTextExtractor.extract(this, b, t) },
+                    )
+                }.onFailure { DiagLog.e("Studio inbox: couldn't import ${f.name}", it) }
+                    .also { f.renameTo(File(done, f.name)) }
+                    .getOrNull()
+            }
+            runOnUiThread {
+                var lastId: String? = null
+                for (doc in docs) {
+                    val existing = app.scripts.items.firstOrNull { it.title == doc.title }
+                    lastId = if (existing != null) {
+                        app.scripts.update(existing.id, doc)
+                        existing.id
+                    } else {
+                        app.scripts.add(doc)
+                    }
+                }
+                lastId?.let(::openScript)
+                if (docs.isNotEmpty()) toast(getString(R.string.studio_imported, docs.size))
+                DiagLog.i("Studio inbox: ${docs.size} of ${files.size} files imported")
+            }
+        }.start()
     }
 
     override fun onPause() {

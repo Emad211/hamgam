@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Library -->
+    <string name="library_title">متن‌ها</string>
+    <string name="library_search_hint">جستجو</string>
+    <string name="library_search_empty">چیزی پیدا نشد</string>
+    <string name="library_empty">هنوز متنی ندارید.</string>
+    <string name="library_cd_add">افزودن متن</string>
+    <string name="library_add_title">متن جدید</string>
+    <string name="library_add_file">باز کردن فایل</string>
+    <string name="library_add_paste">چسباندن از کلیپ‌بورد</string>
+    <string name="library_add_paste_hint">متن کپی‌شده از هر اپلیکیشنی</string>
+    <string name="library_add_write">نوشتن</string>
+    <string name="library_add_write_hint">متن را خودتان تایپ کنید یا بچسبانید</string>
+    <string name="library_setup_title">آماده‌سازی ضبط روی دوربین</string>
+    <string name="library_setup_progress" tools:ignore="PluralsCandidate">%1$d از %2$d انجام شده: به میکروفون و سرویس همگام نیاز است</string>
+
+    <!-- Editor -->
+    <string name="editor_title_new">متن جدید</string>
+    <string name="editor_title_edit">ویرایش متن</string>
+    <string name="editor_action_done">انجام شد</string>
+    <string name="editor_hint_title">عنوان</string>
+    <string name="editor_hint_text">متن را بچسبانید یا بنویسید. هر پاراگراف را در خط جدید شروع کنید.</string>
+    <string name="editor_syntax_help">**پررنگ** — تأکید · # تیتر · [یادداشت] — نمایش داده می‌شود، خوانده نمی‌شود</string>
+
+    <!-- Rehearsal -->
+    <string name="rehearsal_status_starting">در حال شروع…</string>
+    <string name="rehearsal_status_idle">در حال شنیدن نیست</string>
+    <string name="rehearsal_status_paused">مکث</string>
+    <string name="rehearsal_status_auto">سرعت · %1$d کلمه در دقیقه</string>
+    <string name="rehearsal_status_mic_busy">اپلیکیشن دیگری از میکروفون استفاده می‌کند</string>
+    <string name="rehearsal_status_fallback">صدای شما را نمی‌شنود — خودش جلو می‌رود</string>
+    <string name="rehearsal_status_listening">در حال شنیدن</string>
+
+    <!-- Log -->
+    <string name="journal_title">گزارش</string>
+    <string name="journal_clip_label">گزارش همگام</string>
+    <string name="journal_toast_copied">گزارش کپی شد</string>
+    <string name="journal_cd_copy">کپی</string>
+    <string name="journal_share_title">ارسال گزارش</string>
+    <string name="journal_cd_share">اشتراک‌گذاری</string>
+    <string name="journal_cd_clear">پاک کردن</string>
+
+    <!-- Stepper -->
+    <string name="stepper_cd_decrease">کاهش %1$s</string>
+    <string name="stepper_cd_increase">افزایش %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_action_allow">اجازه دادن</string>
+    <string name="settings_action_open">باز کردن</string>
+
+    <string name="settings_section_readiness">آماده برای ضبط روی دوربین</string>
+    <string name="settings_mic_title">میکروفون</string>
+    <string name="settings_mic_hint">بهترین گزینه: «هنگام استفاده از برنامه»</string>
+    <string name="settings_a11y_title">سرویس دسترس‌پذیری همگام</string>
+    <string name="settings_a11y_not_running">روشن است اما اجرا نمی‌شود — یک بار خاموش و دوباره روشن کنید</string>
+    <string name="settings_a11y_hint">بدون آن، Android هنگام ضبط ویدیو در اپلیکیشن دیگر میکروفون را قطع می‌کند</string>
+    <string name="settings_a11y_restricted">اگر کلید غیرفعال است: تنظیمات ← برنامه‌ها ← %1$s ← ⋮ ← «اجازه دادن به تنظیمات محدودشده».</string>
+    <string name="settings_app_info">اطلاعات برنامه</string>
+    <string name="settings_notifications_title">اعلان‌ها</string>
+    <string name="settings_notifications_hint">آیکون در نوار اعلان هنگام شنیدن همگام، همراه با دکمه‌ی توقف</string>
+
+    <string name="settings_section_voice">دنبال کردن صدا</string>
+    <string name="settings_speech_lang_auto_hint">حالت خودکار زبان را از روی متن تشخیص می‌دهد — الان: %1$s</string>
+    <string name="settings_speech_lang_name_ru">روسی</string>
+    <string name="settings_speech_lang_name_en">انگلیسی</string>
+    <string name="settings_speech_lang_name_tr">ترکی</string>
+    <string name="settings_lead_title">جلوتر رفتن متن</string>
+    <plurals name="settings_lead_value">
+        <item quantity="one">%d کلمه</item>
+        <item quantity="other">%d کلمه</item>
+    </plurals>
+    <string name="settings_lead_hint">متن چقدر از کلمه‌ی تشخیص‌داده‌شده هنگام صحبت جلوتر برود</string>
+    <string name="settings_highlight_title">هایلایت کردن کلمه‌ی بعدی</string>
+    <string name="settings_highlight_hint">در غیر این صورت فقط خط فعلی مشخص می‌شود</string>
+    <string name="settings_hotwords_title">تقویت کلمات متن</string>
+    <string name="settings_hotwords_hint">تشخیص بهتر کلمات کم‌کاربرد. از اجرای بعدی اپلیکیشن اعمال می‌شود</string>
+
+    <string name="settings_section_text">متن</string>
+    <string name="settings_phrase_title">یک عبارت در هر خط</string>
+    <string name="settings_phrase_hint">تقسیم متن به عبارت‌هایی که در یک نفس خوانده می‌شوند</string>
+    <string name="settings_max_words_title">تعداد کلمه در هر خط</string>
+    <string name="settings_max_words_value">تا %1$d</string>
+    <string name="settings_font_title">اندازه‌ی متن</string>
+
+    <string name="settings_section_tile">کاشی تنظیمات سریع</string>
+    <string name="settings_tile_hint">نوار اعلان را پایین بکشید و روی «همگام» بزنید — پنجره‌ی شناور با متن فعلی روی اپلیکیشن باز ظاهر می‌شود. برای توقف دوباره بزنید.</string>
+    <string name="settings_tile_add">افزودن کاشی به تنظیمات سریع</string>
+    <string name="settings_tile_manual">نوار اعلان را تا انتها پایین بکشید ← ✎ (ویرایش) ← کاشی «همگام» را به بالا بکشید.</string>
+    <string name="settings_tile_added">کاشی به تنظیمات سریع اضافه شد</string>
+    <string name="settings_tile_already_added">این کاشی از قبل در تنظیمات سریع هست</string>
+
+    <string name="settings_section_keys">ریموت و دکمه‌ها</string>
+    <string name="settings_keys_title">کنترل با دکمه‌ها</string>
+    <string name="settings_keys_hint">دکمه‌ی صدا، ریموت Bluetooth، رینگ، صفحه‌کلید: در پنجره‌ی شناور روی دوربین و تله‌پرامپتر تمام‌صفحه</string>
+    <string name="settings_volume_keys_title">دکمه‌های صدا هم فعال باشند</string>
+    <string name="settings_volume_keys_hint">اگر ریموت شما ضبط دوربین را با دکمه‌ی صدا شروع می‌کند، خاموشش کنید</string>
+    <string name="settings_key_waiting">یک دکمه روی ریموت بزنید…</string>
+    <string name="settings_key_none">تعیین نشده</string>
+    <string name="settings_key_assign">تعیین دکمه</string>
+    <string name="settings_keys_reset">بازگرداندن دکمه‌ها به پیش‌فرض</string>
+
+    <string name="settings_section_overlay">پنجره‌ی شناور روی دوربین</string>
+    <string name="settings_rotate_title">چرخش برای ضبط افقی</string>
+    <string name="settings_rotate_hint">با افقی کردن گوشی، متن کنار لنز می‌آید و می‌چرخد</string>
+    <string name="settings_lines_title">تعداد خطوط در پنجره</string>
+    <string name="settings_side_width_title">عرض پنجره در حالت افقی</string>
+    <string name="settings_margin_start_title">حاشیه‌ی چپ متن</string>
+    <string name="settings_margin_end_title">حاشیه‌ی راست متن</string>
+    <string name="settings_opacity_title">تیرگی پس‌زمینه</string>
+    <string name="settings_opacity_hint">عدد کمتر باعث می‌شود خودتان را از پشت پنجره ببینید</string>
+    <string name="settings_diag_title">اطلاعات تشخیصی در پنجره</string>
+    <string name="settings_diag_hint">آنچه همگام می‌شنود و اینکه چه اپلیکیشن دیگری در حال ضبط صداست</string>
+
+    <string name="settings_section_autoscroll">پیمایش بدون صدا</string>
+    <string name="settings_wpm_title">سرعت</string>
+    <string name="settings_wpm_hint">کلمه در دقیقه: برای پیمایش خودکار و تخمین زمان</string>
+    <string name="settings_countdown_title">شمارش معکوس قبل از شروع</string>
+    <string name="settings_countdown_off">خاموش</string>
+    <string name="settings_countdown_value">%1$d ثانیه</string>
+    <string name="settings_countdown_hint" tools:ignore="TypographyDashes">3-2-1 قبل از شروع پیمایش خودکار</string>
+
+    <string name="settings_section_mic">میکروفون</string>
+    <string name="settings_audio_source">منبع صدا</string>
+    <string name="settings_source_speech">گفتار</string>
+    <string name="settings_source_standard">استاندارد</string>
+    <string name="settings_source_raw">خام (بدون پردازش)</string>
+    <string name="settings_sample_rate">نرخ نمونه‌برداری</string>
+    <string name="settings_rate_khz">%1$d kHz</string>
+
+    <string name="settings_section_help">کمک به پروژه</string>
+    <string name="settings_sum_help">نظرسنجی، تست گوشی، ترجمه، کارها</string>
+    <string name="settings_section_about">درباره</string>
+    <string name="settings_language_title">زبان برنامه</string>
+    <string name="settings_language_value">فارسی</string>
+    <string name="settings_log_hint">اتفاقاتی که برای میکروفون و تشخیص گفتار افتاده است</string>
+    <string name="settings_about_version">همگام %1$s · ساخته‌ی عماد کریمی · تشخیص گفتار: sherpa-onnx · مدل‌ها: شنوا کوچیک (فارسی، Reza2kn، CC BY-NC 4.0)، icefall LibriSpeech Zipformer (انگلیسی، Apache-2.0) · فونت: وزیرمتن (OFL)</string>
+    <string name="rehearsal_status_error">خطا، پایین را ببینید</string>
+    <string name="rehearsal_status_sound">هنگام صحبت · %1$d کلمه در دقیقه</string>
+    <string name="library_save_failed">ذخیره‌ی متن ممکن نشد: %1$s</string>
+    <string name="script_copy_title">%1$s (کپی)</string>
+    <string name="script_cd_share">اشتراک‌گذاری متن</string>
+    <string name="script_cd_duplicate">تکثیر</string>
+    <string name="script_share_title">ارسال متن</string>
+    <string name="backup_saved">متن‌های ذخیره‌شده در آرشیو: %1$d</string>
+    <string name="backup_failed">ذخیره‌ی آرشیو ممکن نشد: %1$s</string>
+    <string name="backup_restored">متن‌های بازگردانی‌شده: %1$d.</string>
+    <string name="backup_skipped">ردشده (خالی یا بیش از حد طولانی): %1$d.</string>
+    <string name="backup_duplicates">تکراری‌های ردشده: %1$d.</string>
+    <string name="backup_write_failed">ذخیره نشد: %1$d.</string>
+    <string name="settings_section_fullscreen">تله‌پرامپتر تمام‌صفحه</string>
+    <string name="settings_mirror_title">متن آینه‌ای</string>
+    <string name="settings_section_scripts">متن‌ها</string>
+    <string name="settings_backup_title">ذخیره‌ی همه‌ی متن‌ها</string>
+    <string name="settings_backup_hint">یک فایل zip با یک فایل Markdown برای هر متن: مناسب برای گوشی جدید یا نصب مجدد</string>
+    <string name="settings_restore_title">بازگردانی از آرشیو</string>
+    <string name="settings_restore_hint">متن‌های چنین فایل zip را اضافه می‌کند؛ متن‌های فعلی شما باقی می‌مانند</string>
+    <string name="settings_link_site">وب‌سایت</string>
+    <string name="settings_link_code">کد منبع</string>
+    <string name="settings_link_issue">گزارش مشکل</string>
+    <string name="settings_link_issue_hint">در GitHub؛ گزارش را از تنظیمات ← درباره ← گزارش ← اشتراک‌گذاری پیوست کنید</string>
+    <string name="settings_link_poll">آیا همگام به اینترنت دسترسی داشته باشد؟</string>
+    <string name="settings_link_poll_hint">نظرسنجی در GitHub: آپدیت و بسته‌های گفتار با یک لمس، یا بدون اینترنت مثل الان</string>
+    <string name="settings_link_phone_report">گزارش عملکرد روی گوشی شما</string>
+    <string name="settings_link_phone_report_hint">یک فرم در GitHub که مدل گوشی و نسخه‌ی Android شما در آن پر شده است</string>
+    <string name="settings_link_translate">ترجمه‌ی همگام</string>
+    <string name="settings_link_translate_hint">به زبان خودتان در GitHub؛ رشته‌ها در مرورگر قابل ویرایش هستند</string>
+    <string name="settings_link_tasks">کمک در کدنویسی</string>
+    <string name="settings_link_tasks_hint">کارهای مناسب برای مشارکت‌کنندگان جدید در GitHub</string>
+    <string name="settings_link_donate">حمایت از پروژه</string>
+    <string name="settings_link_donate_hint">Boosty، رمزارز: حمایت‌ها صرف زبان‌های جدید و گوشی‌های تست می‌شود</string>
+    <string name="settings_about_license">نرم‌افزار آزاد با مجوز GPL-3.0، بدون هیچ ضمانتی. بر پایه‌ی Suflyor © olerast67 (GPL-3.0). مدل فارسی فقط برای استفاده‌ی غیرتجاری است.</string>
+    <string name="editor_stats">%1$s · ≈%2$s با %3$d کلمه در دقیقه</string>
+    <string name="journal_crash_title">اجرای قبلی با کرش متوقف شد</string>
+    <string name="journal_crash_hint">گزارش روی همین گوشی نگه‌داری می‌شود. گفتار تشخیص‌داده‌شده، نام اپلیکیشن‌ها و عنوان متن‌ها در آن نیست.</string>
+    <string name="journal_crash_share">اشتراک‌گذاری گزارش</string>
+    <string name="settings_section_advanced">برای کاربران حرفه‌ای</string>
+    <string name="settings_sum_ready_all">همه‌چیز آماده است</string>
+    <string name="settings_sum_ready_part">%1$d از %2$d انجام شده: برای تکمیل بزنید</string>
+    <string name="settings_sum_overlay">خطوط: %1$d · متن %2$d · پس‌زمینه %3$d%%</string>
+    <string name="settings_sum_fullscreen">متن %1$d · آینه‌ای: %2$s</string>
+    <string name="settings_sum_voice">زبان گفتار: %1$s</string>
+    <string name="settings_sum_timed">%1$d کلمه در دقیقه · شمارش معکوس: %2$s</string>
+    <string name="settings_sum_text_phrases">عبارت‌های حداکثر %1$d کلمه‌ای</string>
+    <string name="settings_sum_text_paragraphs">پاراگراف‌ها مطابق متن</string>
+    <string name="settings_sum_keys_on">روشن</string>
+    <string name="settings_sum_keys_off">خاموش</string>
+    <string name="settings_sum_scripts">ذخیره‌ی همه در آرشیو یا بازگردانی</string>
+    <string name="settings_sum_advanced">منبع و نرخ میکروفون، خط تشخیصی</string>
+    <string name="settings_sum_about">نسخه‌ی %1$s · گزارش · لینک‌ها</string>
+    <string name="settings_overlay_page_hint">همین موارد را می‌توان مستقیماً روی دوربین با دکمه‌ی Aa در پنجره تغییر داد.</string>
+    <string name="settings_fullscreen_page_hint">صفحه‌ی تمرین: برای تمرین، یا قرار دادن گوشی زیر شیشه‌ی تله‌پرامپتر. همین تنظیمات در بخش «نما» در صفحه‌ی تمرین هم هست.</string>
+    <string name="settings_mirror_pick_hint">حالتی را انتخاب کنید که متن در شیشه درست خوانده شود.</string>
+    <string name="settings_speech_lang_default_title">زبان گفتار پیش‌فرض</string>
+    <string name="settings_speech_lang_default_hint">برای متن‌هایی که در صفحه‌ی متن زبانی برایشان انتخاب نشده است.</string>
+    <string name="settings_timed_page_hint">برای حالت‌های سرعت و صدا و تخمین زمان. سرعت در صفحه‌ی متن و داخل پنجره هم قابل تغییر است.</string>
+    <string name="settings_scripts_page_hint">همین گزینه‌ها در منوی ⋮ فهرست متن‌ها هم هست.</string>
+    <string name="mirror_off">خاموش</string>
+    <string name="mirror_horizontal">افقی</string>
+    <string name="mirror_vertical">عمودی</string>
+    <string name="mirror_both">هر دو</string>
+    <string name="speed_value">%1$d کلمه در دقیقه</string>
+    <string name="script_lang_chip">گفتار: %1$s</string>
+    <string name="script_lang_sheet_title">زبان گفتار این متن</string>
+    <string name="script_lang_sheet_hint">مدل گفتار این زبان گوش می‌دهد و کلمات بر اساس قواعد آن تطبیق داده و شمرده می‌شوند.</string>
+    <string name="script_lang_follow">مطابق تنظیمات (الان %1$s)</string>
+    <string name="script_speed_sheet_title">سرعت بدون صدا</string>
+    <string name="script_speed_sheet_hint">برای حالت‌های سرعت و صدا و تخمین زمان.</string>
+    <string name="library_cd_menu">بیشتر</string>
+    <string name="library_add_archive">از فایل پشتیبان</string>
+    <string name="library_add_archive_hint">فایل zip ساخته‌شده با «ذخیره‌ی همه‌ی متن‌ها»</string>
+    <string name="rehearsal_view">نما</string>
+    <string name="rehearsal_hide_controls">پنهان کردن دکمه‌ها</string>
+    <string name="rehearsal_show_controls">نمایش دکمه‌ها</string>
+    <string name="scroll_mode_voice">گفتار</string>
+    <string name="scroll_mode_auto">سرعت</string>
+    <string name="scroll_mode_sound">صدا</string>
+    <string name="speed_unit">کلمه در دقیقه</string>
+
+    <!-- Speech packs -->
+    <string name="settings_packs_title">زبان‌های گفتار</string>
+    <string name="settings_packs_hint">روسی، انگلیسی و ترکی از قبل نصب هستند. زبان‌های دیگر یک بار دانلود می‌شوند: مرورگر بسته را ذخیره می‌کند، بعد روی «نصب بسته‌ی دانلودشده» بزنید و فایل را انتخاب کنید، یا از بخش دانلودها آن را با همگام باز کنید. خود همگام به اینترنت دسترسی ندارد.</string>
+    <string name="settings_pack_installed">نصب شده · %1$s</string>
+    <string name="settings_pack_not_installed">نصب نشده · دانلود %1$s</string>
+    <string name="settings_pack_update">نسخه‌ی جدید · دانلود %1$s</string>
+    <string name="settings_pack_download">دانلود</string>
+    <string name="settings_pack_delete">حذف</string>
+    <string name="settings_pack_install_file">نصب بسته‌ی دانلودشده</string>
+    <string name="settings_pack_installing">در حال نصب بسته… %1$s</string>
+    <string name="script_lang_pack_missing">نیاز به دانلود</string>
+    <string name="pack_installed">%1$s نصب شد</string>
+    <string name="pack_unknown_file">این فایل بسته‌ی گفتار همگام نیست یا دانلود آن ناقص است. دوباره دانلودش کنید.</string>
+    <string name="pack_no_space">فضای کافی نیست: این بسته به %1$s نیاز دارد</string>
+    <string name="pack_failed">نصب بسته ممکن نشد: %1$s</string>
+    <string name="pack_deleted">%1$s حذف شد</string>
+    <string name="settings_packs_hint_lite">این نسخه‌ی سبک مدل گفتار داخلی ندارد. بسته‌ی زبانی که به آن می‌خوانید را یک بار دانلود کنید: مرورگر آن را ذخیره می‌کند، بعد روی «نصب بسته‌ی دانلودشده» بزنید و فایل را انتخاب کنید، یا از بخش دانلودها با همگام بازش کنید. خود همگام به اینترنت دسترسی ندارد.</string>
+    <string name="settings_ready_pack_hint">نسخه‌ی سبک به بسته‌ی گفتار زبان شما نیاز دارد</string>
+    <string name="library_setup_progress_lite" tools:ignore="PluralsCandidate">%1$d از %2$d انجام شده: به میکروفون، سرویس همگام و یک بسته‌ی گفتار نیاز است</string>
+</resources>

@@ -100,7 +100,7 @@ class SessionEngine internal constructor(
 
     /** Language of [model], readable from the audio thread without the lock. */
     @Volatile
-    private var lang = SpeechLang.RU
+    private var lang = SpeechLang.FA
 
     @Volatile
     private var asr: AsrEngine? = recognizer

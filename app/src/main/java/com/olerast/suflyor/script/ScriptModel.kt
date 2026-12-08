@@ -28,7 +28,7 @@ class ScriptModel(
     val emphasis: List<IntRange>,
     val notes: List<IntRange>,
     /** Language the tokens were normalized for: the tracker and the recognizer must use the same one. */
-    val lang: SpeechLang = SpeechLang.RU,
+    val lang: SpeechLang = SpeechLang.FA,
 ) {
     val spokenTokens: Int = tokens.count { it.spoken }
 
@@ -64,10 +64,6 @@ fun ScriptModel.biasWords(): List<String> = tokens.indices.asSequence()
                 glued.toString().lowercase(Locale.ROOT)
             }
             !t.spoken || t.weight < 1f -> null
-            lang == SpeechLang.RU -> displayText.substring(t.start, t.end).lowercase(Locale.ROOT)
-            // The Turkish model prints what TurkishNorm makes of the written word: tr-TR lowercase, no apostrophe
-            // ("İstanbul'da" -> "istanbulda"). Normalized again from the display text so the rule lives in one place.
-            lang == SpeechLang.TR -> TurkishNorm.normalizeWord(displayText.substring(t.start, t.end))
             else -> t.norm
         }
     }
@@ -83,7 +79,7 @@ object ScriptLayout {
      *   otherwise paragraphs are left to wrap at the window width.
      * @param lang language the reader speaks: how words are split, normalized and weighted, and where lines break.
      */
-    fun build(doc: ScriptDocument, phraseMode: Boolean, maxWords: Int = 7, lang: SpeechLang = SpeechLang.RU): ScriptModel {
+    fun build(doc: ScriptDocument, phraseMode: Boolean, maxWords: Int = 7, lang: SpeechLang = SpeechLang.FA): ScriptModel {
         val sb = StringBuilder()
         val emphasis = mutableListOf<IntRange>()
         val notes = mutableListOf<IntRange>()
@@ -114,38 +110,12 @@ object ScriptLayout {
                 anchor = startsLine(text, m.range.first, lang),
             )
         }.toList()
-        val marked = if (lang == SpeechLang.RU) markLetterChains(text, tokens) else tokens
+        val marked = tokens
         return ScriptModel(doc.title, text, marked, emphasis, notes.sortedBy { it.first }, lang)
     }
 
     /** Hyphens inside a word: "-", the Unicode hyphen and the non-breaking hyphen. */
     private val HYPHENS = setOf("-", "\u2010", "\u2011")
-
-    /** Parts of "кое-как", "ну-ка", "из-за": ordinary words, not letter names. */
-    private val HYPHEN_PARTICLES = setOf("кое", "ка", "де", "тка", "с")
-
-    /**
-     * Marks chains of letter names written with hyphens ("Би-ту-би", "Эй-Ай", "Ай-ти") with [Token.hyphenNext]: two
-     * or more spoken Cyrillic parts of up to three letters, none of them a function word or particle ("кто-то",
-     * "из-за", "кое-где" stay as they are), four or more letters together.
-     */
-    private fun markLetterChains(text: String, tokens: List<Token>): List<Token> {
-        fun isPart(t: Token) = t.spoken && t.norm.length <= 3 && t.norm.all { it in 'а'..'я' } &&
-            TextNorm.weight(t.norm) > 0.2f && t.norm !in HYPHEN_PARTICLES
-        var out: MutableList<Token>? = null
-        var i = 0
-        while (i < tokens.size) {
-            var k = i
-            while (k + 1 < tokens.size && text.substring(tokens[k].end, tokens[k + 1].start) in HYPHENS) k++
-            val run = i..k
-            if (k > i && run.all { isPart(tokens[it]) } && run.sumOf { tokens[it].norm.length } >= 4) {
-                if (out == null) out = tokens.toMutableList()
-                for (j in i until k) out[j] = tokens[j].copy(hyphenNext = true)
-            }
-            i = k + 1
-        }
-        return out ?: tokens
-    }
 
     /**
      * A word starts a line if only spaces separate it from a line break, sentence end or stage direction.
@@ -153,7 +123,7 @@ object ScriptLayout {
      * abbreviation ("Mr.", "e.g.", "Dr.", "vb.") is not a sentence end.
      */
     private fun startsLine(text: String, offset: Int, lang: SpeechLang): Boolean {
-        val curly = lang != SpeechLang.RU
+        val curly = true
         var i = offset - 1
         while (i >= 0 && (text[i] == ' ' || text[i] == '"' || text[i] == '«' || text[i] == '(' || text[i] == '—' || text[i] == '–' ||
                 (curly && text[i] in "“”‘’「」『』"))
@@ -166,9 +136,7 @@ object ScriptLayout {
 
     /** Russian keeps its old rule: every period ends a sentence. */
     internal fun isAbbreviation(word: String, lang: SpeechLang): Boolean = when (lang) {
-        SpeechLang.RU -> false
         SpeechLang.EN -> EnglishNorm.isAbbreviation(word)
-        SpeechLang.TR -> TurkishNorm.isAbbreviation(word)
         else -> lang.rules!!.isAbbreviation(word)
     }
 
@@ -202,29 +170,17 @@ object ScriptLayout {
 
 /** Splits a paragraph into phrases that can be said in one breath; returns positions of spaces to turn into line breaks. */
 object PhraseBreaker {
-    /** Words a phrase may start with. The English entries here predate [CONJUNCTIONS_EN] and stay for Russian scripts. */
-    private val CONJUNCTIONS = setOf(
-        "и", "а", "но", "или", "что", "чтобы", "потому", "поэтому", "если", "когда", "который", "которая",
-        "которое", "которые", "которых", "где", "как", "чем", "хотя", "пока", "ведь", "либо", "зато", "однако",
-        "then", "and", "but", "because", "which", "that", "when", "if",
-    )
     private val CONJUNCTIONS_EN = setOf(
         "and", "but", "or", "so", "because", "which", "that", "when", "if", "while", "although", "though", "where", "who",
         "unless", "until", "then",
     )
-    private val CONJUNCTIONS_TR = setOf(
-        "ve", "ama", "fakat", "ancak", "çünkü", "ki", "eğer", "veya", "ya", "yani", "oysa", "halbuki", "ayrıca",
-        "dolayısıyla", "örneğin", "sonra", "yoksa", "hem", "ne",
-    )
-    private val SENTENCE_END = Regex("[.!?…。！？]+[\"'»”’)\\]」』]*$")
-    private val CLAUSE_END = Regex("[,;:]+[\"'»”’)\\]]*$")
+    private val SENTENCE_END = Regex("[.!?…。！？؟]+[\"'»”’)\\]」』]*$")
+    private val CLAUSE_END = Regex("[,;:؛]+[\"'»”’)\\]]*$")
     private val DASHES = setOf("—", "–", "-")
 
-    fun breakPositions(text: String, maxWords: Int, lang: SpeechLang = SpeechLang.RU): List<Int> {
+    fun breakPositions(text: String, maxWords: Int, lang: SpeechLang = SpeechLang.FA): List<Int> {
         val conjunctions = when (lang) {
-            SpeechLang.RU -> CONJUNCTIONS
             SpeechLang.EN -> CONJUNCTIONS_EN
-            SpeechLang.TR -> CONJUNCTIONS_TR
             else -> lang.rules!!.conjunctions
         }
 
@@ -244,7 +200,7 @@ object PhraseBreaker {
         }
         if (words.size <= 1) return emptyList()
 
-        val nextLocale = if (lang == SpeechLang.TR) TurkishNorm.LOCALE else Locale.ROOT
+        val nextLocale = Locale.ROOT
         // breakAfter[k] == true -> line break after word k.
         val breakAfter = BooleanArray(words.size)
         var count = 0

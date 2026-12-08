@@ -48,12 +48,7 @@ object SpeechPackUi {
 /** A language's name for running text, in the app's language: "Portuguese", "португальский". */
 @Composable
 fun speechLangDisplayName(lang: SpeechLang): String {
-    if (!lang.isPack) return stringResource(speechLangName(lang))
-    // The configuration always has at least one locale: the app's language, or the system's.
-    val appLocale: Locale = LocalConfiguration.current.locales[0]
-    val name = Locale.forLanguageTag(lang.code).getDisplayLanguage(appLocale)
-    // Russian and Turkish write language names in lowercase in running text, like the built-in strings.
-    return if (appLocale.language == "en" || appLocale.language == "pt") name.replaceFirstChar { it.titlecase(appLocale) } else name
+    return stringResource(speechLangName(lang))
 }
 
 /** Settings → Voice following: the downloadable languages, their state, and the install button. */

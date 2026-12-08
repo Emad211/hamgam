@@ -58,11 +58,11 @@ class EnglishTrackerTest {
     @Test
     fun detectsLanguage() {
         fun detect(vararg p: Paragraph) = SpeechLang.detect(ScriptDocument("t", "test", p.toList()))
-        assertEquals(SpeechLang.RU, detect(Paragraph("Подписывайтесь на мой YouTube и Instagram, там больше видео.")))
-        assertEquals(SpeechLang.EN, detect(Paragraph("Say привет to everyone who is watching this video.")))
-        assertEquals(SpeechLang.EN, detect(Paragraph("[Показать товар] Buy it now")))
-        assertEquals(SpeechLang.EN, detect(Paragraph("Заголовок сценария", Paragraph.Kind.HEADING), Paragraph("Hello there")))
-        assertEquals(SpeechLang.RU, detect())
+        assertEquals(SpeechLang.FA, detect(Paragraph("سلام به همه، امروز درباره‌ی AI و Instagram حرف می‌زنیم.")))
+        assertEquals(SpeechLang.EN, detect(Paragraph("Say سلام to everyone who is watching this video.")))
+        assertEquals(SpeechLang.EN, detect(Paragraph("[نشان دادن محصول] Buy it now")))
+        assertEquals(SpeechLang.EN, detect(Paragraph("عنوان سناریو", Paragraph.Kind.HEADING), Paragraph("Hello there")))
+        assertEquals(SpeechLang.FA, detect())
         assertEquals(SpeechLang.EN, SpeechLang.fromCode("en"))
         assertEquals(null, SpeechLang.fromCode("auto"))
     }
@@ -79,12 +79,6 @@ class EnglishTrackerTest {
         assertEquals("doctor", en.normalize("DR"))
         assertEquals("cafe", en.normalize("café"))
         assertEquals("resume", en.normalize("Résumé"))
-        // Russian is unchanged: Latin is transliterated and apostrophes split words.
-        assertEquals("ютуб", TextNorm.normalizeWord("YouTube"))
-        assertEquals(listOf("дон", "т"), TextNorm.words("DON'T"))
-        for (s in listOf("DON'T", "Ёлка, замо́к и YouTube!", "в 2025 году", "")) {
-            assertEquals(TextNorm.words(s), SpeechLang.RU.words(s))
-        }
     }
 
     @Test
@@ -375,29 +369,10 @@ class EnglishTrackerTest {
     }
 
     @Test
-    fun hotwordsRussianAreUnchanged() {
-        val m = ScriptLayout.build(
-            ScriptDocument("t", "test", TrackerSimulation.RU_SCRIPT.map { Paragraph(it) } + Paragraph("Смотрите мой YouTube и Ёлку!")),
-            phraseMode = true,
-        )
-        // The rule SessionEngine used before English: the written words, lowercased.
-        val old = m.tokens.asSequence()
-            .filter { it.spoken && it.weight >= 1f }
-            .map { m.displayText.substring(it.start, it.end).lowercase() }
-            .distinct()
-            .take(2000)
-            .toList()
-        assertEquals(old, m.biasWords())
-        val hot = hotwordList(SpeechLang.RU, m.biasWords()).split("/")
-        assertTrue(hot.toString(), "съёмки" in hot && "ёлку" in hot && "youtube" !in hot && "ютуб" !in hot)
-        assertTrue(hot.toString(), hot.all { h -> h.length >= 4 && h.all { it in 'а'..'я' || it == 'ё' } })
-    }
-
-    @Test
-    fun defaultsStayRussian() {
-        assertEquals(SpeechLang.RU, ScriptModel.EMPTY.lang)
+    fun defaultsArePersian() {
+        assertEquals(SpeechLang.FA, ScriptModel.EMPTY.lang)
         val m = ScriptLayout.build(ScriptDocument("t", "test", listOf(Paragraph("Hello world"))), phraseMode = false)
-        assertEquals(SpeechLang.RU, m.lang)
+        assertEquals(SpeechLang.FA, m.lang)
         assertEquals(SpeechLang.EN, model.lang)
         assertEquals(0, ScriptTracker(emptyList()).size)
     }
