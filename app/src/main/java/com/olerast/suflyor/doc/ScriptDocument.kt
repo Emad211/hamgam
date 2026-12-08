@@ -30,8 +30,8 @@ data class Paragraph(
 }
 
 /**
- * Accumulates text runs of one paragraph, collapsing whitespace and removing invisible characters,
- * and remembers which characters were emphasized.
+ * Accumulates text runs of one paragraph, collapsing whitespace and removing invisible characters (but not the
+ * Persian half-space, ZWNJ, which is part of the spelling), and remembers which characters were emphasized.
  */
 class ParagraphBuilder {
     private val sb = StringBuilder()
@@ -41,7 +41,7 @@ class ParagraphBuilder {
         val normalized = Normalizer.normalize(text, Normalizer.Form.NFC)
         for (ch in normalized) {
             when {
-                ch == '\u00AD' || ch == '\u200B' || ch == '\u200C' || ch == '\u200D' ||
+                ch == '\u00AD' || ch == '\u200B' || ch == '\u200D' ||
                     ch == '\u2060' || ch == '\uFEFF' -> Unit
                 ch.isWhitespace() || ch == '\u00A0' || ch == '\u202F' || ch == '\u2007' -> {
                     if (sb.isNotEmpty() && sb[sb.length - 1] != ' ') {
