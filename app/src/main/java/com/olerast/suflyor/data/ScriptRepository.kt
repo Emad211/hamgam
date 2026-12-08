@@ -299,10 +299,23 @@ class ScriptRepository(context: Context, private val settings: Settings) {
     }
 
     /** Created in the UI language of the moment and saved like any script: it doesn't change with the language later. */
-    private fun sample(): ScriptDocument = MarkdownImporter.parse(
-        appContext.getString(R.string.sample_script),
-        appContext.getString(R.string.sample_title),
-    ).copy(format = ScriptDocument.FORMAT_SAMPLE)
+    private fun sample(): ScriptDocument {
+        val res = appLanguageResources()
+        return MarkdownImporter.parse(res.getString(R.string.sample_script), res.getString(R.string.sample_title))
+            .copy(format = ScriptDocument.FORMAT_SAMPLE)
+    }
+
+    /**
+     * Resources in the app's own language. On the very first start App sets it to Persian a moment before this runs,
+     * and Android applies the change to the process asynchronously: without this the sample came out in English.
+     */
+    private fun appLanguageResources(): android.content.res.Resources {
+        if (android.os.Build.VERSION.SDK_INT < 33) return appContext.resources
+        val locales = appContext.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales
+        if (locales == null || locales.isEmpty) return appContext.resources
+        val conf = android.content.res.Configuration(appContext.resources.configuration).apply { setLocales(locales) }
+        return appContext.createConfigurationContext(conf).resources
+    }
 
     companion object {
         private const val KEY_WARNING_CODES = "warningCodes"
