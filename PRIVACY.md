@@ -1,40 +1,23 @@
-# Privacy
+# حریم خصوصی همگام
 
-**Suflyor works entirely on your phone. It has no internet access at all.**
+همگام هیچ داده‌ای از شما جمع نمی‌کند و به هیچ سروری نمی‌فرستد. برنامه اصلاً اجازه‌ی دسترسی به اینترنت ندارد.
 
-- **Speech packs** for more languages are downloaded by your browser, not by Suflyor. The app only reads the file you pick and checks it against a list of SHA-256 hashes inside the APK.
-- **No network.** The app does not request the `INTERNET` permission, so Android does not let it connect anywhere. You can check this in the app's full permission list (Permissions → ⋮ → All permissions), or with `aapt2 dump permissions Suflyor-<version>.apk`.
-- **Microphone.** Audio is used only while the prompter listens: during a session over another app or a rehearsal inside the app. During a session over another app, a notification is shown (on Android 13 and newer only if you allowed notifications; otherwise the session is listed among active apps in Quick Settings). On Android 12 and newer the system also shows its microphone indicator. The speech model built into the app turns the sound into words. Audio is never recorded to a file, stored or sent anywhere.
-- **Accessibility service.** It is used only during a prompter session over another app:
-  - Android keeps giving the prompter the microphone while another app (Instagram, TikTok, the camera) records video;
-  - the floating window is shown;
-  - volume and remote-control keys move the text. This is on by default with a preset set of keys, and you can turn it off or reassign the keys in Settings → Remote and buttons.
+- **میکروفون:** صدای شما فقط روی خود گوشی و به‌صورت زنده به متن تبدیل می‌شود تا جای شما در متن پیدا شود. صدا ذخیره نمی‌شود و از گوشی خارج نمی‌شود.
+- **سرویس دسترس‌پذیری:** فقط برای نمایش پنجره‌ی متن روی برنامه‌های دیگر (مثل دوربین) و شنیدن صدا هم‌زمان با ضبط استفاده می‌شود. در طول جلسه، نام برنامه‌ای که روی صفحه است و دکمه‌هایی که برای کنترل متن تعریف کرده‌اید (مثل دکمه‌ی صدا یا ریموت بلوتوث) خوانده می‌شود. محتوای صفحه هرگز خوانده یا ذخیره نمی‌شود.
+- **متن‌ها و تنظیمات:** فقط در حافظه‌ی خود برنامه روی گوشی شما نگه داشته می‌شوند.
+- بدون تبلیغ، بدون آمارگیر، بدون ثبت‌نام.
 
-  It **cannot read screen content** (`canRetrieveWindowContent="false"`). The only thing it notices is the name of the app in front, which goes to the in-app journal. Between sessions it receives no key presses and ignores window events.
-- **Display over other apps** (optional). This permission is only a fallback for showing the prompter window when the accessibility service is off. It gives no access to what is on the screen.
-- **Your scripts** are stored in the app's private storage on the phone and are excluded from cloud backup. They leave the phone only if you share them yourself, or when Android's own phone-to-phone transfer moves your apps to a new device.
-- **The log** (Settings → About → Log) keeps technical events in memory, including recognized phrases, so that problems can be diagnosed. It stays there until the app's process ends or you tap Clear, and it leaves the app only if you tap Share or Copy yourself. Release builds don't copy it to the system log. The bundled speech library may still write technical warnings there (for example, about audio resampling), but never your words.
-- **Crash report.** If the app crashes or stops responding, it saves one report in its private folder: the error and the last log lines, without recognized phrases, app names or script titles. The log screen shows it; it leaves the phone only if you tap Share, and Delete removes it.
-- **No analytics, no ads, no accounts, no tracking.** The app contains no third-party SDKs of this kind.
-
-Questions: open an issue on GitHub.
+پرسش؟ در [صفحه‌ی پروژه](https://github.com/Emad211/hamgam/issues) بپرسید یا به اینستاگرام [@emad_builds_systems](https://instagram.com/emad_builds_systems) پیام دهید.
 
 ---
 
-# Конфиденциальность
+# Hamgam privacy policy
 
-**Суфлёр работает целиком на телефоне. Доступа в интернет у него нет вообще.**
+Hamgam collects no data and sends nothing anywhere. The app has no internet permission at all.
 
-- **Сеть.** Приложение не запрашивает разрешение `INTERNET`, поэтому Android не даёт ему никуда подключаться.
-- **Микрофон** работает только тогда, когда суфлёр слушает: во время сессии поверх другого приложения или репетиции внутри приложения. Во время сессии поверх другого приложения видно уведомление (на Android 13 и новее — если уведомления разрешены; иначе сессия видна в списке активных приложений в шторке). На Android 12 и новее система вдобавок показывает свой индикатор микрофона. Звук превращается в слова встроенной моделью прямо на телефоне. Он не записывается в файлы, не хранится и никуда не отправляется.
-- **Служба специальных возможностей** работает только во время сессии поверх другого приложения. Она нужна для трёх вещей:
-  - чтобы Android не отнимал микрофон, пока другое приложение снимает видео;
-  - чтобы показывать окно поверх других приложений;
-  - чтобы кнопки громкости и пульта управляли текстом. Это включено по умолчанию для стандартного набора кнопок; выключить или переназначить их можно в Настройках → «Пульт и кнопки».
+- **Microphone:** your voice is turned into text live, on the phone, only to find your place in the script. Audio is never stored and never leaves the device.
+- **Accessibility service:** used only to show the script window over other apps (such as the camera) and to hear you while they record. During a session it reads the name of the app on screen and the keys you bound to control the prompter (volume keys, Bluetooth remotes). It never reads or stores screen content.
+- **Scripts and settings:** kept only in the app's own storage on your phone.
+- No ads, no analytics, no account.
 
-  **Содержимое экрана она читать не может.** Она видит только название приложения на экране и пишет его в журнал. Между сессиями она не получает нажатий и не обрабатывает события окон.
-- **Показ поверх других окон** (по желанию) — запасной способ показать окно суфлёра, если служба специальных возможностей выключена. Доступа к содержимому экрана это разрешение не даёт.
-- **Сценарии** хранятся в закрытой папке приложения и не попадают в облачную резервную копию. Телефон они покидают, только если ты сам ими поделишься или перенесёшь приложения на новый телефон штатным переносом Android.
-- **Журнал** хранится в памяти, в том числе распознанные фразы, пока процесс приложения не завершится или пока ты не нажмёшь «Очистить». Из приложения он уходит, только если ты сам нажмёшь «Поделиться» или «Скопировать». Релизная сборка не копирует журнал в системный лог. Встроенная библиотека распознавания может писать туда технические предупреждения, например о пересчёте частоты звука, но не твои слова.
-- **Отчёт о сбое.** Если приложение упало или зависло, оно сохраняет в своей закрытой папке один отчёт: ошибку и последние строки журнала, без распознанных фраз, названий приложений и сценариев. Отчёт виден на экране журнала; с телефона он уходит, только если ты нажмёшь «Отправить отчёт», а «Удалить» его стирает.
-- **Аналитики, рекламы, аккаунтов и слежки нет.**
+Questions: open an issue on the [project page](https://github.com/Emad211/hamgam/issues) or message [@emad_builds_systems](https://instagram.com/emad_builds_systems) on Instagram.
