@@ -1,5 +1,6 @@
 package com.olerast.suflyor.overlay
 
+import com.olerast.suflyor.inAppLanguage
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -45,6 +46,9 @@ import kotlinx.coroutines.launch
  * Hosted by the accessibility service (TYPE_ACCESSIBILITY_OVERLAY) or by the app (TYPE_APPLICATION_OVERLAY).
  */
 class OverlayController(private val context: Context, private val windowType: Int) {
+    /** Texts in the app's language: the accessibility service's own context may be in the phone's language. */
+    private val strings: Context = context.inAppLanguage()
+
     /** Where the lens is and how the content must be turned. */
     private enum class Placement {
         PORTRAIT,
@@ -254,7 +258,7 @@ class OverlayController(private val context: Context, private val windowType: In
             app.settings.mirrorMode.collect { mode ->
                 prompter.mirrorX = mode.x
                 prompter.mirrorY = mode.y
-                val label = context.getString(mode.label)
+                val label = strings.getString(mode.label)
                 mirrorButton.text = label
                 mirrorButton.setTextColor(if (mode == MirrorMode.OFF) Color.WHITE else PrompterView.ACCENT)
                 ViewCompat.setStateDescription(mirrorButton, label)
@@ -469,7 +473,7 @@ class OverlayController(private val context: Context, private val windowType: In
             addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_lock_open)
                 imageTintList = ColorStateList.valueOf(PrompterView.ACCENT)
-                contentDescription = context.getString(R.string.overlay_cd_unlock)
+                contentDescription = strings.getString(R.string.overlay_cd_unlock)
             }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             setOnClickListener { setLocked(false) }
         }
@@ -539,7 +543,7 @@ class OverlayController(private val context: Context, private val windowType: In
         val muted = s.silencedBySystem == true || s.digitalSilence
         level.setLevel(s.levelDb, muted)
         pauseBtn.setImageResource(if (s.paused) R.drawable.ic_play else R.drawable.ic_pause)
-        pauseBtn.contentDescription = context.getString(if (s.paused) R.string.common_cd_resume else R.string.common_cd_pause)
+        pauseBtn.contentDescription = strings.getString(if (s.paused) R.string.common_cd_resume else R.string.common_cd_pause)
         modeBtn.setImageResource(s.scroll.icon)
         val red = Color.rgb(255, 80, 80)
         val (color, label) = when {
@@ -556,7 +560,7 @@ class OverlayController(private val context: Context, private val windowType: In
             else -> Color.rgb(70, 215, 120) to R.string.overlay_status_listening
         }
         (statusDot.background as GradientDrawable).setColor(color)
-        statusText.text = context.getString(label)
+        statusText.text = strings.getString(label)
         // The error text shows even with diagnostics off: the status row has room for one word only.
         val showDiag = app.settings.showDiagnostics || s.error != null
         if (showDiag != (diag.visibility == View.VISIBLE)) {
@@ -565,13 +569,13 @@ class OverlayController(private val context: Context, private val windowType: In
             if (locked) positionBubble()
         }
         if (!app.settings.showDiagnostics && s.error != null) {
-            diag.text = s.error.message(context)
+            diag.text = s.error.message(strings)
         } else if (showDiag) {
             val others = s.recordings.filter { !it.ours }
             diag.text = buildString {
                 append(s.partial.ifEmpty { s.lastFinal }.takeLast(70))
                 if (others.isNotEmpty()) append("\n").append(others.joinToString("; ") { it.describe() })
-                s.error?.let { append("\n").append(it.message(context)) }
+                s.error?.let { append("\n").append(it.message(strings)) }
             }
         }
     }
@@ -620,7 +624,7 @@ class OverlayController(private val context: Context, private val windowType: In
     }
 
     private fun buildMirrorControl(): View {
-        val title = context.getString(R.string.settings_mirror_title)
+        val title = strings.getString(R.string.settings_mirror_title)
         mirrorButton = TextView(context).apply {
             contentDescription = title
             textSize = 13f
@@ -658,7 +662,7 @@ class OverlayController(private val context: Context, private val windowType: In
 
     /** Caption, −, the current value, +. */
     private fun tuneGroup(@StringRes caption: Int, value: () -> String, onMinus: () -> Unit, onPlus: () -> Unit): View {
-        val name = context.getString(caption)
+        val name = strings.getString(caption)
         val valueView = TextView(context).apply {
             setTextColor(Color.WHITE)
             textSize = 13f
@@ -691,9 +695,9 @@ class OverlayController(private val context: Context, private val windowType: In
                 maxLines = 1
                 setPadding(dp(4), 0, dp(2), 0)
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(step("−", context.getString(R.string.stepper_cd_decrease, name), onMinus))
+            addView(step("−", strings.getString(R.string.stepper_cd_decrease, name), onMinus))
             addView(valueView)
-            addView(step("+", context.getString(R.string.stepper_cd_increase, name), onPlus))
+            addView(step("+", strings.getString(R.string.stepper_cd_increase, name), onPlus))
         }
     }
 
@@ -781,7 +785,7 @@ class OverlayController(private val context: Context, private val windowType: In
     private fun icon(res: Int, @StringRes description: Int, onClick: () -> Unit) = ImageView(context).apply {
         setImageResource(res)
         imageTintList = ColorStateList.valueOf(Color.WHITE)
-        contentDescription = context.getString(description)
+        contentDescription = strings.getString(description)
         scaleType = ImageView.ScaleType.CENTER
         background = ripple()
         layoutParams = LinearLayout.LayoutParams(dp(38), dp(40))
@@ -790,7 +794,7 @@ class OverlayController(private val context: Context, private val windowType: In
 
     private fun textButton(label: String, @StringRes description: Int, onClick: () -> Unit) = TextView(context).apply {
         text = label
-        contentDescription = context.getString(description)
+        contentDescription = strings.getString(description)
         setTextColor(Color.WHITE)
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD

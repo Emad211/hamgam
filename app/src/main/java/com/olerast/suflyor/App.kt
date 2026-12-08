@@ -232,3 +232,16 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("autoRotate", true)
         set(v) = prefs.edit { putBoolean("autoRotate", v) }
 }
+
+/**
+ * This context with resources in the app's own language (Persian by default). Activities get the per-app language
+ * from Android; services (the accessibility service hosting the overlay, the session notification) don't on every
+ * device, and a context asked right after the first-start switch doesn't have it yet.
+ */
+fun android.content.Context.inAppLanguage(): android.content.Context {
+    if (android.os.Build.VERSION.SDK_INT < 33) return this
+    val locales = getSystemService(android.app.LocaleManager::class.java)?.applicationLocales
+    if (locales == null || locales.isEmpty) return this
+    val conf = android.content.res.Configuration(resources.configuration).apply { setLocales(locales) }
+    return createConfigurationContext(conf)
+}

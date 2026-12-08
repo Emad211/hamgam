@@ -1,5 +1,6 @@
 package com.olerast.suflyor.overlay
 
+import com.olerast.suflyor.inAppLanguage
 import android.Manifest
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -49,8 +50,9 @@ class PrompterTileService : TileService() {
         val app = App.instance
         val running = app.engine.state.mode == SessionEngine.Mode.OVERLAY
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = getString(R.string.tile_label)
-        tile.subtitle = if (running) getString(R.string.tile_subtitle_listening) else app.scripts.document.title
+        val strings = inAppLanguage()
+        tile.label = strings.getString(R.string.tile_label)
+        tile.subtitle = if (running) strings.getString(R.string.tile_subtitle_listening) else app.scripts.document.title
         tile.updateTile()
     }
 

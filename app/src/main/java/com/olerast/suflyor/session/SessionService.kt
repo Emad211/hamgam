@@ -1,5 +1,6 @@
 package com.olerast.suflyor.session
 
+import com.olerast.suflyor.inAppLanguage
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -27,9 +28,10 @@ class SessionService : Service() {
             return START_NOT_STICKY
         }
         val nm = getSystemService(NotificationManager::class.java)
+        val strings = inAppLanguage()
         // Re-created on every start with the same id: this also renames the channel after a language change.
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.notification_channel_session), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL, strings.getString(R.string.notification_channel_session), NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -39,10 +41,10 @@ class SessionService : Service() {
         )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(getString(R.string.notification_session_title))
-            .setContentText(getString(R.string.notification_session_text))
+            .setContentTitle(strings.getString(R.string.notification_session_title))
+            .setContentText(strings.getString(R.string.notification_session_text))
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, getString(R.string.notification_action_stop), stop).build())
+            .addAction(Notification.Action.Builder(null, strings.getString(R.string.notification_action_stop), stop).build())
             .setOngoing(true)
             .build()
         try {

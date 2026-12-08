@@ -1,5 +1,6 @@
 package com.olerast.suflyor.data
 
+import com.olerast.suflyor.inAppLanguage
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -305,17 +306,8 @@ class ScriptRepository(context: Context, private val settings: Settings) {
             .copy(format = ScriptDocument.FORMAT_SAMPLE)
     }
 
-    /**
-     * Resources in the app's own language. On the very first start App sets it to Persian a moment before this runs,
-     * and Android applies the change to the process asynchronously: without this the sample came out in English.
-     */
-    private fun appLanguageResources(): android.content.res.Resources {
-        if (android.os.Build.VERSION.SDK_INT < 33) return appContext.resources
-        val locales = appContext.getSystemService(android.app.LocaleManager::class.java)?.applicationLocales
-        if (locales == null || locales.isEmpty) return appContext.resources
-        val conf = android.content.res.Configuration(appContext.resources.configuration).apply { setLocales(locales) }
-        return appContext.createConfigurationContext(conf).resources
-    }
+    private fun appLanguageResources(): android.content.res.Resources =
+        appContext.inAppLanguage().resources
 
     companion object {
         private const val KEY_WARNING_CODES = "warningCodes"
