@@ -3,6 +3,7 @@ package com.olerast.suflyor
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 
 internal data class EditorDraft(val title: String, val text: String)
 
@@ -26,11 +27,15 @@ internal class DraftFiles(private val dir: File) {
             return
         }
         val tmp = File(dir, "draft.tmp")
-        tmp.bufferedWriter().use {
-            it.write("${draft.title.length}\n")
-            it.write(draft.title)
-            it.write(draft.text)
+        try {
+            tmp.bufferedWriter().use {
+                it.write("${draft.title.length}\n")
+                it.write(draft.title)
+                it.write(draft.text)
+            }
+            Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            tmp.delete()
         }
-        Files.move(tmp.toPath(), target.toPath(), ATOMIC_MOVE)
     }
 }
