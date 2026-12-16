@@ -192,7 +192,7 @@ class WordNorm private constructor(
                     continue@outer
                 }
             }
-            if (hyp[i] !in vocab) {
+            if (hyp[i] !in vocab || hyp[i] == "می" || hyp[i] == "نمی" || hyp[i] == "بر") {
                 for (k in minOf(3, hyp.size - i) downTo 2) {
                     val joined = hyp.subList(i, i + k).joinToString("")
                     if (joined.length >= joinMin && joined in vocab) {
@@ -241,7 +241,7 @@ class WordNorm private constructor(
                 می نمی ب ن نه اره بله
             """,
             fillers = "اه ام امم اوم هوم اممم ااا ععع",
-            softFillers = "یعنی خب خوب حالا اصلا دیگه مثلا ببین ببینید واقعا راستش کلا",
+            softFillers = "ا یعنی خب خوب حالا اصلا دیگه مثلا ببین ببینید واقعا راستش کلا",
             numberWords = """
                 صفر یک یه دو سه چهار چار پنج شش شیش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده پونزده شانزده
                 شونزده هفده هجده هیجده نوزده بیست سی چهل پنجاه شصت هفتاد هشتاد نود صد دویست سیصد چهارصد پانصد پونصد

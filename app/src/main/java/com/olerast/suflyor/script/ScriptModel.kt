@@ -14,10 +14,7 @@ data class Token(
     val weight: Float,
     /** First word of a displayed line, sentence or paragraph: where readers restart or jump to. */
     val anchor: Boolean = false,
-    /**
-     * Joined to the next token by a hyphen in a chain of letter names like "Би-ту-би" or "Эй-Ай" (Russian only, see
-     * ScriptLayout.markLetterChains). The recognizer prints such a chain glued ("битуби") or apart ("би ту би").
-     */
+    /** A half-space joins this token to the next in the displayed script. */
     val hyphenNext: Boolean = false,
 )
 
@@ -108,6 +105,7 @@ object ScriptLayout {
                 spoken = !inNote,
                 weight = lang.weight(norm, lang.isForeign(m.value)),
                 anchor = startsLine(text, m.range.first, lang),
+                hyphenNext = lang == SpeechLang.FA && text.getOrNull(m.range.last + 1) == '\u200c',
             )
         }.toList()
         val marked = tokens

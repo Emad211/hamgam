@@ -61,6 +61,35 @@ class PersianBoundaryTest {
         assertEquals(t.size, t.position)
     }
 
+    @Test fun spokenPersianNumbersAndDigitsAgreeInBothDirections() {
+        for ((digits, spoken) in listOf("۱۴۰۳" to "هزار و چهارصد و سه", "۴۲" to "چهل و دو", "۰۷" to "صفر هفت")) {
+            for ((script, heard) in listOf(digits to spoken, spoken to digits)) {
+                val t = tracker("شماره پرونده $script")
+                t.onHypothesis(fa.words("شماره پرونده $heard"))
+                assertEquals("$script / $heard", t.size, t.position)
+            }
+        }
+    }
+
+    @Test fun mixedFillersAndSkippedWordsKeepLastAnchor() {
+        val t = tracker("امروز دوربین Canon مدل جدید را بررسی می‌کنیم")
+        t.onHypothesis(fa.words("اِ یعنی امروز um دوربين Canon بررسی ميكنيم"))
+        assertEquals(t.size, t.position)
+    }
+
+    @Test fun gluedPrefixMatchesEvenWhenPrefixAlsoOccursSeparately() {
+        val t = tracker("فردا می رویم خانه بعد برمیگردیم")
+        t.onHypothesis(fa.words("فردا می رویم خانه بعد بر می گردیم"))
+        assertEquals(t.size, t.position)
+    }
+
+    @Test fun englishWithPersianAsideStillFollows() {
+        val doc = ScriptDocument("t", "test", listOf(Paragraph("Bright lanterns تهران guide sailors home")))
+        val t = ScriptTracker(ScriptLayout.build(doc, false, lang = SpeechLang.EN).tokens, SpeechLang.EN)
+        t.onHypothesis(SpeechLang.EN.words("um bright lanterns تهران guide sailors home"))
+        assertEquals(t.size, t.position)
+    }
+
     @Test fun finalNumericCodeCanFinish() {
         val tracker = tracker("شماره پیگیری ۱۲۳۴")
         tracker.onHypothesis(fa.words("شماره پیگیری 1234"))

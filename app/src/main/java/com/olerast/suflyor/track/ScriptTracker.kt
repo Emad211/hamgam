@@ -1,5 +1,6 @@
 package com.olerast.suflyor.track
 
+import com.olerast.suflyor.script.PersianNumbers
 import com.olerast.suflyor.script.SpeechLang
 import com.olerast.suflyor.script.Token
 import kotlin.math.abs
@@ -53,6 +54,9 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
     /** The script writes numbers in digits, so numbers said as words are not script words (SpeechLang.prepareHypothesis). */
     private val scriptHasDigits = words.any { it.isNotEmpty() && it[0].isDigit() }
     private val strictGaps = lang.strictGapRuns
+    private val finalCode = if (lang == SpeechLang.FA && scriptHasDigits) {
+        PersianNumbers.spell(words.last())
+    } else emptyList()
 
     /** Every glued run of two or more parts of a hyphen chain of letter names ("битуби", "туби"), with its parts. */
     private val chains: Map<String, List<String>> = HashMap<String, List<String>>().also { map ->
@@ -60,7 +64,7 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         while (j < spokenIdx.size) {
             var k = j
             while (k + 1 < spokenIdx.size && tokens[spokenIdx[k]].hyphenNext && spokenIdx[k + 1] == spokenIdx[k] + 1) k++
-            for (a in j until k) for (b in a + 1..k) {
+            for (a in j until k) for (b in a + 1..minOf(k, a + 2)) {
                 val parts = words.slice(a..b)
                 val glued = parts.joinToString("")
                 if (glued.length >= 4) map.putIfAbsent(glued, parts)
@@ -131,9 +135,22 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
     /** @param hypothesis normalized recognized words, oldest first (finalized history + current partial). */
     fun onHypothesis(hypothesis: List<String>): Update {
         val soft = lang.softFillers
-        val heard = hypothesis.filter { it.isNotEmpty() && it !in lang.fillers && (it !in soft || it in vocabSet) }
-        val hyp = lang.prepareHypothesis(heard, vocabSet, scriptHasDigits, chains).takeLast(lang.tail)
-        val number = heard.lastOrNull()?.takeIf { it.firstOrNull()?.isDigit() == true }
+        val heard = hypothesis.filter {
+            it.isNotEmpty() && it !in lang.fillers && (it !in soft || it in vocabSet) && !lang.isForeign(it)
+        }
+        val spokenCode = finalCode.isNotEmpty() && heard.takeLast(finalCode.size) == finalCode
+        val number = if (spokenCode) words.last() else heard.lastOrNull()?.takeIf { it.firstOrNull()?.isDigit() == true }
+        val text = if (spokenCode) heard.dropLast(finalCode.size) else heard
+        val expanded = if (lang == SpeechLang.FA) text.flatMap { word ->
+            when {
+                word in vocabSet -> listOf(word)
+                word in chains -> chains.getValue(word)
+                word.first().isDigit() -> PersianNumbers.spell(word)
+                    .takeIf { it.isNotEmpty() && it.all(vocabSet::contains) } ?: listOf(word)
+                else -> listOf(word)
+            }
+        } else text
+        val hyp = lang.prepareHypothesis(expanded, vocabSet, scriptHasDigits, chains).takeLast(lang.tail)
         if (hyp.isEmpty() || (hyp == lastHyp && number == lastNumber) || size == 0) return noMove("no new words")
         lastHyp = hyp
         lastNumber = number
