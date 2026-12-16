@@ -39,6 +39,25 @@ class ScriptTrackerTest {
 
     private fun tracker(m: ScriptModel = model) = ScriptTracker(m.tokens, fa)
 
+    @Test fun longScriptFindsFarMatchEndingInRepeatedParagraph() {
+        val repeated = Paragraph("آفتاب درخشان")
+        val filler = List(540) { Paragraph("باران") }
+        val paragraphs = listOf(repeated) + filler + Paragraph("پرندگان مهاجر آسمان پاییزی") + repeated
+        val script = ScriptLayout.build(ScriptDocument("long", "test", paragraphs), phraseMode = true, lang = fa)
+        val t = tracker(script)
+        val words = script.tokens.filter { it.spoken }.map { it.norm }
+        t.onHypothesis(words.takeLast(6))
+        assertEquals(words.size, t.position)
+    }
+
+    @Test fun longScriptRejectsTwoWeakWords() {
+        val paragraphs = listOf(Paragraph("در این")) + List(540) { Paragraph("باران") } + Paragraph("در این")
+        val script = ScriptLayout.build(ScriptDocument("weak", "test", paragraphs), phraseMode = true, lang = fa)
+        val t = tracker(script)
+        t.onHypothesis(listOf("در", "این"))
+        assertEquals(0, t.position)
+    }
+
     private fun idx(word: String, from: Int = 0): Int {
         val i = words.subList(from, words.size).indexOf(word)
         require(i >= 0) { "no $word" }

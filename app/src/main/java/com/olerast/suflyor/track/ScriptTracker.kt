@@ -167,7 +167,10 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         if (size > 512) {
             val local = align(hyp, maxOf(0, position - 64), minOf(size, position + 64))
             val near = local.maxByOrNull { net(it) }
-            if (near != null && near.strong >= 2 && wordDelta(near.end + 1) in 0..FOLLOW_MAX &&
+            // A shared suffix can hide a stronger match elsewhere in a long script.
+            if (near != null && near.score >= FOLLOW_MIN_SCORE && near.strong >= 2 &&
+                near.strong == hyp.size && wordDelta(near.end + 1) in 0..FOLLOW_MAX &&
+                hyp.indices.all { hyp[it] == words[near.end + 1 - hyp.size + it] } &&
                 local.none { abs(it.end - near.end) > 3 && net(it) >= net(near) - NEAR_MARGIN }) {
                 pendingTarget = -1
                 return move(withFinalNumber(near.end + 1, number), near, "follow")
