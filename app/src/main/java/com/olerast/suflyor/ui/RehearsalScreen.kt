@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -143,11 +144,11 @@ fun RehearsalScreen(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatusPart(state, onBack, Modifier.weight(1f))
-                    Transport(state, compact = true, Modifier.padding(horizontal = 12.dp))
+                    Transport(state, compact = true, Modifier.padding(horizontal = 4.dp))
                     ViewPart(state, mirror, onView = { showView = true }, onHide = { setHidden(true) })
                 }
             } else {
-                Transport(state, compact = false, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp))
+                Transport(state, compact = false, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp))
             }
         }
     }
@@ -242,7 +243,7 @@ fun statusOf(s: SessionEngine.State): Pair<Color, String> = when {
     s.starting || s.loadingModel -> Palette.TextMuted to stringResource(R.string.rehearsal_status_starting)
     s.mode == SessionEngine.Mode.IDLE -> Palette.TextMuted to stringResource(R.string.rehearsal_status_idle)
     s.error != null -> Palette.Danger to stringResource(R.string.rehearsal_status_error)
-    s.paused -> Palette.Accent to stringResource(R.string.rehearsal_status_paused)
+    s.paused -> Palette.Text to stringResource(R.string.rehearsal_status_paused)
     s.scroll == SessionEngine.Scroll.AUTO ->
         Palette.Accent to stringResource(R.string.rehearsal_status_auto, App.instance.settings.autoScrollWpm)
     // Sound mode depends on hearing too: a silenced microphone must show before "while you talk".
@@ -258,43 +259,52 @@ fun statusOf(s: SessionEngine.State): Pair<Color, String> = when {
 private fun StatusPart(state: SessionEngine.State, onBack: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Ic(R.drawable.ic_back, stringResource(R.string.common_cd_back)) }
-        val (color, label) = statusOf(state)
-        StatusDot(color)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = Palette.TextSecondary,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        LevelMeter(state.levelDb, state.silencedBySystem == true || state.digitalSilence, Modifier.width(48.dp))
+        StatusIndicator(state, Modifier.weight(1f))
+    }
+}
+
+@Composable
+internal fun StatusIndicator(state: SessionEngine.State, modifier: Modifier = Modifier) {
+    val (color, label) = statusOf(state)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.paused && state.error == null) {
+                Ic(R.drawable.ic_pause, null, tint = color, size = 16.dp)
+            } else {
+                StatusDot(color)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = color)
+        }
+        if (!state.paused && state.scroll != SessionEngine.Scroll.AUTO && state.mode != SessionEngine.Mode.IDLE) {
+            LevelMeter(state.levelDb, state.silencedBySystem == true || state.digitalSilence, Modifier.width(64.dp))
+        }
     }
 }
 
 /** One labelled button for everything about how the text looks (size, margins, mirror, speed) and hiding the controls. */
 @Composable
 private fun ViewPart(state: SessionEngine.State, mirror: MirrorMode, onView: () -> Unit, onHide: () -> Unit) {
-    Spacer(Modifier.width(10.dp))
+    Spacer(Modifier.width(8.dp))
     Text(
         stringResource(R.string.rehearsal_view),
         style = MaterialTheme.typography.labelLarge,
         color = if (mirror != MirrorMode.OFF) Palette.Accent else Palette.Text,
         modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Palette.SurfaceHigh)
-            .clickable(onClick = onView).padding(horizontal = 14.dp, vertical = 8.dp),
+            .clickable(onClick = onView).heightIn(min = 48.dp).padding(12.dp),
     )
     Spacer(Modifier.width(8.dp))
-    RoundIcon(R.drawable.ic_fullscreen, stringResource(R.string.rehearsal_hide_controls), onHide, size = 36.dp)
+    RoundIcon(R.drawable.ic_fullscreen, stringResource(R.string.rehearsal_hide_controls), onHide, size = 48.dp)
 }
 
 /** Restart, line back, pause, line forward and the scroll mode. Compact: smaller, without the mode's name. */
 @Composable
 private fun Transport(state: SessionEngine.State, compact: Boolean, modifier: Modifier = Modifier) {
     val app = App.instance
-    val small = if (compact) 40.dp else 48.dp
+    val small = 48.dp
     Row(
         modifier,
-        horizontalArrangement = if (compact) Arrangement.spacedBy(12.dp) else Arrangement.SpaceBetween,
+        horizontalArrangement = if (compact) Arrangement.spacedBy(4.dp) else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RoundIcon(R.drawable.ic_replay, stringResource(R.string.common_cd_restart), { app.engine.restart() }, size = small)

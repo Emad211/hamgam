@@ -66,14 +66,15 @@ class PrompterView(context: Context) : View(context) {
         typeface = Typeface.create(context.resources.getFont(com.olerast.suflyor.R.font.vazirmatn), 500, false)
     }
     private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ACCENT }
+    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(36, 52, 214, 195) }
     private val markRect = RectF()
     private var model: ScriptModel = ScriptModel.EMPTY
     private var text = SpannableString("")
     private var layout: StaticLayout? = null
 
-    private val spokenSpan = ForegroundColorSpan(Color.argb(95, 255, 255, 255))
+    private val spokenSpan = ForegroundColorSpan(Color.argb(145, 255, 255, 255))
     private val nextSpan = BackgroundColorSpan(Color.argb(110, 52, 214, 195))
-    private val noteColor = Color.argb(170, 140, 200, 255)
+    private val noteColor = Color.rgb(168, 205, 201)
 
     /** Lines of already-read text kept visible above the reading line. */
     var linesAbove: Float = 0f
@@ -226,6 +227,8 @@ class PrompterView(context: Context) : View(context) {
             // The bar stands where the line starts: on the right for Hebrew and other right-to-left text.
             val rtl = l.getParagraphDirection(currentLine) == android.text.Layout.DIR_RIGHT_TO_LEFT
             val x = if (rtl) l.width + dp(9f) - dp(3.5f) else -dp(9f)
+            markRect.set(-dp(4f), top, l.width + dp(4f), bottom)
+            canvas.drawRoundRect(markRect, dp(8f), dp(8f), linePaint)
             markRect.set(x, top + dp(3f), x + dp(3.5f), bottom - dp(1f))
             canvas.drawRoundRect(markRect, dp(2f), dp(2f), markPaint)
         }
@@ -278,7 +281,7 @@ class PrompterView(context: Context) : View(context) {
     }
 
     companion object {
-        const val LINE_SPACING = 1.12f
+        const val LINE_SPACING = 1.18f
         const val SMOOTH_MS = 150f
         const val MANUAL_HOLD_MS = 3000L
         val ACCENT: Int = Color.rgb(52, 214, 195)
