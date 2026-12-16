@@ -120,7 +120,7 @@ fun LibraryScreen(
                 ) {
                     Ic(R.drawable.ic_search, null, tint = Palette.TextMuted, size = 20.dp)
                     Spacer(Modifier.width(12.dp))
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
                                 stringResource(R.string.library_search_hint),
