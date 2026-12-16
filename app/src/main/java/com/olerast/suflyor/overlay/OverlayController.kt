@@ -152,7 +152,7 @@ class OverlayController(private val context: Context, private val windowType: In
         statusText = TextView(context).apply {
             typeface = resources.getFont(R.font.vazirmatn_medium)
             textSize = 14f
-            setPadding(dp(8), 0, dp(4), 0)
+            setPaddingRelative(dp(8), 0, dp(4), 0)
         }
         level = LevelBar(context)
         pauseBtn = icon(R.drawable.ic_pause, R.string.common_cd_pause) { app.engine.togglePause() }
