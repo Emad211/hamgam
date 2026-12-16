@@ -83,6 +83,9 @@ class App : Application() {
     }
 }
 
+internal fun initialIntroPending(saved: Boolean?, hasScript: Boolean, persist: (Boolean) -> Unit): Boolean =
+    saved ?: (!hasScript).also(persist)
+
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -158,7 +161,10 @@ class Settings(context: Context) {
 
     // Decide before the repository creates the sample, so existing libraries skip onboarding.
     val introPending = androidx.compose.runtime.mutableStateOf(
-        prefs.getBoolean("introPending", !prefs.contains("currentScriptId")),
+        initialIntroPending(
+            saved = if (prefs.contains("introPending")) prefs.getBoolean("introPending", false) else null,
+            hasScript = prefs.contains("currentScriptId"),
+        ) { pending -> prefs.edit { putBoolean("introPending", pending) } },
     )
 
     fun finishIntro() {
