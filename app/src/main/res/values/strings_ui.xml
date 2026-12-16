@@ -258,4 +258,7 @@
     <string name="editor_discard_action">Discard</string>
     <string name="settings_mic_required">The floating prompter needs microphone access to follow your voice. Tap Allow and choose “While using the app”.</string>
     <string name="script_no_spoken_words">Add a word to read aloud before starting. Pauses and punctuation don’t count.</string>
+    <string name="prompter_current_line">Current line %1$d, %2$s</string>
+    <string name="prompter_previous_line">Jump to previous line</string>
+    <string name="prompter_next_line">Jump to next line</string>
 </resources>

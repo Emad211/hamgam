@@ -248,4 +248,7 @@
     <string name="mic_open_settings">باز کردن تنظیمات برنامه</string>
     <string name="settings_mic_required">پنجرهٔ شناور برای دنبال کردن صدای شما به میکروفون نیاز دارد. دکمهٔ اجازه را بزنید و «هنگام استفاده از برنامه» را انتخاب کنید.</string>
     <string name="script_no_spoken_words">برای شروع، دست‌کم یک واژه برای خواندن اضافه کنید. مکث و نشانه‌گذاری کافی نیست.</string>
+    <string name="prompter_current_line">خط جاری %1$d، %2$s</string>
+    <string name="prompter_previous_line">پرش به خط قبلی</string>
+    <string name="prompter_next_line">پرش به خط بعدی</string>
 </resources>

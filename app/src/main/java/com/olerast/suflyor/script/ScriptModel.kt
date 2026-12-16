@@ -30,6 +30,24 @@ class ScriptModel(
     val spokenTokens: Int = tokens.count { it.spoken }
     val canStart: Boolean get() = spokenTokens > 0
 
+    internal fun adjacentLineToken(current: Int, forward: Boolean, lineOf: (Int) -> Int): Int? {
+        var low = 0
+        var high = tokens.size
+        while (low < high) {
+            val mid = (low + high) ushr 1
+            if (lineOf(mid) < current + (if (forward) 1 else 0)) low = mid + 1 else high = mid
+        }
+        if (forward) return (low until tokens.size).firstOrNull { tokens[it].spoken }
+        val last = (low - 1 downTo 0).firstOrNull { tokens[it].spoken } ?: return null
+        val line = lineOf(last)
+        var first = last
+        for (i in last - 1 downTo 0) {
+            if (lineOf(i) != line) break
+            if (tokens[i].spoken) first = i
+        }
+        return first
+    }
+
     /** Spoken words: tokens, or characters divided by the characters of an average word in Chinese and Korean. */
     val spokenWords: Int = Math.round(spokenTokens / lang.unitsPerWord)
 

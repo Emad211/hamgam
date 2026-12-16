@@ -20,6 +20,9 @@ import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import com.olerast.suflyor.R
+import com.olerast.suflyor.inAppLanguage
 import com.olerast.suflyor.script.ScriptModel
 import kotlin.math.abs
 import kotlin.math.exp
@@ -31,6 +34,33 @@ import kotlin.math.exp
  * Tap a word to jump there; drag to look around (following resumes a few seconds later).
  */
 class PrompterView(context: Context) : View(context) {
+    init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES }
+
+    private fun lineTarget(forward: Boolean): Int? {
+        val l = layout ?: return null
+        return model.adjacentLineToken(currentLine, forward) { l.getLineForOffset(model.tokens[it].start) }
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (onWordTap == null) return
+        val strings = context.inAppLanguage()
+        if (lineTarget(false) != null) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            R.id.previous_line, strings.getString(R.string.prompter_previous_line)))
+        if (lineTarget(true) != null) info.addAction(AccessibilityNodeInfo.AccessibilityAction(
+            R.id.next_line, strings.getString(R.string.prompter_next_line)))
+    }
+
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+        if (action != R.id.previous_line && action != R.id.next_line) {
+            return super.performAccessibilityAction(action, arguments)
+        }
+        val jump = onWordTap ?: return false
+        val target = lineTarget(action == R.id.next_line) ?: return false
+        manualUntil = 0L
+        jump(target)
+        return true
+    }
     private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         typeface = Typeface.create(context.resources.getFont(com.olerast.suflyor.R.font.vazirmatn), 500, false)
@@ -130,7 +160,12 @@ class PrompterView(context: Context) : View(context) {
         text.removeSpan(spokenSpan)
         text.removeSpan(nextSpan)
         val atEnd = nextToken >= tokens.size
+        val previousLine = currentLine
         currentLine = if (atEnd) l.lineCount - 1 else l.getLineForOffset(tokens[nextToken].start)
+        if (!animate || previousLine != currentLine) {
+            val line = text.subSequence(l.getLineStart(currentLine), l.getLineEnd(currentLine)).toString().trim()
+            contentDescription = context.inAppLanguage().getString(R.string.prompter_current_line, currentLine + 1, line)
+        }
         val dimEnd = if (atEnd) text.length else l.getLineStart(currentLine)
         if (dimEnd > 0) text.setSpan(spokenSpan, 0, dimEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         if (wordHighlight && !atEnd) {
