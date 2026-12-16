@@ -46,13 +46,19 @@ fun JournalScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var lines by remember { mutableStateOf(DiagLog.text().lines()) }
     var crash by remember { mutableStateOf(CrashLog.read(context)) }
+    val listState = rememberLazyListState()
+    var revision by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var follow by remember { mutableStateOf(true) }
     DisposableEffect(Unit) {
-        val listener = { lines = DiagLog.text().lines() }
+        val listener: () -> Unit = {
+            follow = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == lines.lastIndex
+            lines = DiagLog.text().lines()
+            revision++
+        }
         DiagLog.addListener(listener)
         onDispose { DiagLog.removeListener(listener) }
     }
-    val listState = rememberLazyListState()
-    LaunchedEffect(lines.size) { if (lines.isNotEmpty()) listState.scrollToItem(lines.size - 1) }
+    LaunchedEffect(revision) { if (follow && lines.isNotEmpty()) listState.scrollToItem(lines.size - 1) }
 
     // The header is English like the journal lines under it: the text goes into bug reports.
     fun fullText(): String = buildString {

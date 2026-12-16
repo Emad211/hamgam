@@ -1,5 +1,7 @@
 package com.olerast.suflyor.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +58,22 @@ fun EditorScreen(
     // Saveable: typed text survives the app being killed in the background.
     var title by rememberSaveable { mutableStateOf(initialTitle) }
     var text by rememberSaveable { mutableStateOf(initialText) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestCancel = {
+        if (!saving) {
+            if (title != initialTitle || text != initialText) confirmDiscard = true else onCancel()
+        }
+    }
+    BackHandler { requestCancel() }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_message)) },
+            confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.editor_discard_action)) } },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_cancel)) } },
+        )
+    }
     val canSave = !saving && text.isNotBlank()
     val untitled = stringResource(R.string.common_untitled)
     // Live length of the take: counted like the saved script, off the main thread, after typing pauses.
@@ -67,7 +85,7 @@ fun EditorScreen(
     val wpm = App.instance.settings.autoScrollWpm
 
     Column(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        TopBar(stringResource(if (isNew) R.string.editor_title_new else R.string.editor_title_edit), onBack = onCancel) {
+        TopBar(stringResource(if (isNew) R.string.editor_title_new else R.string.editor_title_edit), onBack = requestCancel) {
             TextButton(onClick = { if (canSave) onSave(title.ifBlank { untitled }, text) }) {
                 Text(
                     stringResource(R.string.editor_action_done),

@@ -351,10 +351,13 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.LaunchedEffect(screen) { pop() }
             return
         }
-        BackHandler(enabled = backStack.size > 1) { pop() }
+        BackHandler(enabled = backStack.size > 1 && screen !is Screen.Editor) { pop() }
+        var libraryQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
         key(screen) {
             when (screen) {
                 Screen.Library -> LibraryScreen(
+                    query = libraryQuery,
+                    onQueryChange = { libraryQuery = it },
                     readiness = r,
                     onOpen = ::selectScript,
                     onSettings = { push(Screen.Settings()) },

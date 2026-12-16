@@ -50,6 +50,8 @@ import com.olerast.suflyor.data.ScriptRepository
 @Composable
 fun LibraryScreen(
     readiness: Readiness,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onOpen: (String) -> Unit,
     onSettings: () -> Unit,
     onFixReadiness: () -> Unit,
@@ -60,7 +62,6 @@ fun LibraryScreen(
     onRestore: () -> Unit,
 ) {
     val app = App.instance
-    var query by remember { mutableStateOf("") }
     var showAdd by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val items = app.scripts.items.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
@@ -130,7 +131,7 @@ fun LibraryScreen(
                         }
                         BasicTextField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = { onQueryChange(it) },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text),
                             cursorBrush = SolidColor(Palette.Accent),

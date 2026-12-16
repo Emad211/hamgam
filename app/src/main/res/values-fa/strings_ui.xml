@@ -241,4 +241,7 @@
     <string name="backup_incomplete">پشتیبان ذخیره نشد. %1$d متن خوانده نشدند: %2$s</string>
     <string name="service_start_failed">اندروید اجازهٔ شروع سرویس همگام را نداد. مجوز میکروفن و محدودیت‌های اجرای پس‌زمینه را بررسی کنید.</string>
     <string name="custom_model_fallback">مدل سفارشی ناقص یا ناسازگار است. همگام مدل پیش‌فرض را امتحان می‌کند.</string>
+    <string name="editor_discard_title">تغییرات دور ریخته شود؟</string>
+    <string name="editor_discard_message">تغییرات شما ذخیره نشده است.</string>
+    <string name="editor_discard_action">دور ریختن</string>
 </resources>
