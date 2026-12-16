@@ -251,6 +251,7 @@
     <string name="backup_incomplete">Backup cancelled. Could not read %1$d scripts: %2$s</string>
     <string name="service_start_failed">Android could not start the Hamgam service. Check microphone access and background restrictions.</string>
     <string name="custom_model_fallback">Custom model is incomplete or incompatible. Trying the default model.</string>
+    <string name="editor_keep_draft">Keep draft</string>
     <string name="editor_discard_title">Discard changes?</string>
     <string name="editor_discard_message">Your changes have not been saved.</string>
     <string name="editor_discard_action">Discard</string>

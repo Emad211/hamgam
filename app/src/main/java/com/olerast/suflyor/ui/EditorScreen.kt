@@ -22,7 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.olerast.suflyor.EditorDraft
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -45,7 +45,10 @@ import kotlinx.coroutines.withContext
 
 /** Plain-text editor. Formatting is Markdown-light: **bold**, # heading, [note that is not read]. */
 @Composable
-fun EditorScreen(
+internal fun EditorScreen(
+    draft: EditorDraft?,
+    onDraft: (EditorDraft?) -> Unit,
+    onKeepDraft: () -> Unit,
     isNew: Boolean,
     initialTitle: String,
     initialText: String,
@@ -56,8 +59,11 @@ fun EditorScreen(
     onSave: (title: String, text: String) -> Unit,
 ) {
     // Saveable: typed text survives the app being killed in the background.
-    var title by rememberSaveable { mutableStateOf(initialTitle) }
-    var text by rememberSaveable { mutableStateOf(initialText) }
+    var title by remember { mutableStateOf(draft?.title ?: initialTitle) }
+    var text by remember { mutableStateOf(draft?.text ?: initialText) }
+    fun changed() {
+        onDraft(if (title == initialTitle && text == initialText) null else EditorDraft(title, text))
+    }
     var confirmDiscard by remember { mutableStateOf(false) }
     val requestCancel = {
         if (!saving) {
@@ -71,7 +77,12 @@ fun EditorScreen(
             title = { Text(stringResource(R.string.editor_discard_title)) },
             text = { Text(stringResource(R.string.editor_discard_message)) },
             confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.editor_discard_action)) } },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_cancel)) } },
+            dismissButton = {
+                androidx.compose.foundation.layout.Row {
+                    TextButton(onClick = onKeepDraft) { Text(stringResource(R.string.editor_keep_draft)) }
+                    TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_cancel)) }
+                }
+            },
         )
     }
     val canSave = !saving && text.isNotBlank()
@@ -106,7 +117,7 @@ fun EditorScreen(
                 BasicTextField(
                     value = title,
                     readOnly = saving,
-                    onValueChange = { title = it },
+                    onValueChange = { title = it; changed() },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Text),
                     cursorBrush = SolidColor(Palette.Accent),
@@ -125,7 +136,7 @@ fun EditorScreen(
                 BasicTextField(
                     value = text,
                     readOnly = saving,
-                    onValueChange = { text = it },
+                    onValueChange = { text = it; changed() },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text, fontSize = 18.sp, lineHeight = 27.sp),
                     cursorBrush = SolidColor(Palette.Accent),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),

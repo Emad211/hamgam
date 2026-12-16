@@ -257,6 +257,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        flushDraft()
         super.onStop()
         if (app.engine.state.mode == SessionEngine.Mode.IN_APP) app.engine.stop()
     }
@@ -398,14 +399,29 @@ class MainActivity : ComponentActivity() {
                     },
                 )
                 is Screen.Editor -> {
+                    var loaded by androidx.compose.runtime.remember(screen) { mutableStateOf(false) }
+                    var draft by androidx.compose.runtime.remember(screen) { mutableStateOf<EditorDraft?>(null) }
+                    androidx.compose.runtime.LaunchedEffect(screen) {
+                        app.scripts.enqueue {
+                            try {
+                                val saved = drafts.read(screen.id)
+                                runOnUiThread { draft = saved }
+                            } finally {
+                                runOnUiThread { loaded = true }
+                            }
+                        }
+                    }
                     val doc = screen.id?.let { app.scripts.documentOf(it) }
-                    EditorScreen(
+                    if (loaded) EditorScreen(
+                        draft = draft,
+                        onDraft = { scheduleDraft(screen.id, it) },
+                        onKeepDraft = { flushDraft(); pop() },
                         isNew = screen.id == null,
                         saving = work.saving,
                         initialTitle = doc?.title.orEmpty(),
                         initialText = doc?.toEditableText().orEmpty(),
                         speechLang = doc?.speechLang,
-                        onCancel = ::pop,
+                        onCancel = { clearDraft(screen.id); pop() },
                         onSave = { title, text -> saveEditor(screen.id, doc, title, text) },
                     )
                 }
@@ -472,10 +488,34 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(launch) }.onFailure { toast(getString(R.string.main_open_app_failed, getString(target.label))) }
     }
 
+    private val drafts by lazy { DraftFiles(filesDir) }
+    private val draftHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingDraft: Runnable? = null
+
+    private fun scheduleDraft(id: String?, draft: EditorDraft?) {
+        pendingDraft?.let { draftHandler.removeCallbacks(it) }
+        val task = Runnable {
+            pendingDraft = null
+            app.scripts.enqueue { drafts.write(id, draft) }
+        }
+        pendingDraft = task
+        draftHandler.postDelayed(task, 350)
+    }
+
+    private fun flushDraft() {
+        pendingDraft?.let { draftHandler.removeCallbacks(it); it.run() }
+    }
+
+    private fun clearDraft(id: String?) {
+        scheduleDraft(id, null)
+        flushDraft()
+    }
+
     private fun saveEditor(id: String?, old: ScriptDocument?, title: String, text: String) {
         val state = work
         if (state.saving) return
         state.saving = true
+        flushDraft()
         app.scripts.enqueue {
             val result = runCatching {
                 val doc = DocumentImporter.checkSize(
@@ -492,6 +532,7 @@ class MainActivity : ComponentActivity() {
                 state.results.send {
                     state.saving = false
                     result.onSuccess { saved ->
+                        if (saved != null) clearDraft(id)
                         if (saved != null && backStack.last() == Screen.Editor(id)) {
                             if (id == null) openScript(saved) else pop()
                         }
