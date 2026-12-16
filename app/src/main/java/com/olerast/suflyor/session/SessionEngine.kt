@@ -43,6 +43,7 @@ sealed interface SessionError {
 class SessionEngine internal constructor(
     private val platform: SessionPlatform,
     recognizer: AsrEngine? = null,
+    private val startCapture: (AudioCapture) -> CaptureError? = AudioCapture::start,
 ) : AudioCapture.Listener {
     constructor(app: App) : this(AndroidSessionPlatform(app))
 
@@ -361,14 +362,11 @@ class SessionEngine internal constructor(
         val cap = AudioCapture(source, sampleRate, this)
         // Current before it starts: its first chunk arrives about 100 ms later, possibly before start() returns here.
         capture = cap
-        val err = cap.start()
+        val err = startCapture(cap)
         if (err != null) {
             capture = null
             platform.logError(err.toString())
-            update { copy(mode = Mode.IDLE, starting = false, listening = false, error = SessionError.Capture(err)) }
-            // The model may have loaded before the microphone refused: free it later like after a normal stop.
-            platform.remove(unloadIdle)
-            platform.post(unloadIdle, UNLOAD_AFTER_MS)
+            update { copy(starting = false, listening = false, error = SessionError.Capture(err)) }
             return
         }
         monitor = platform.createMonitor({ cap.audioSessionId }, ::onRecordings).also { it.start() }

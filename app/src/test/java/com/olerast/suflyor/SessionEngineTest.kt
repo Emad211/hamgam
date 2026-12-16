@@ -7,9 +7,13 @@ import com.olerast.suflyor.script.ScriptLayout
 import com.olerast.suflyor.script.SpeechLang
 import com.olerast.suflyor.session.RecordingMonitor
 import com.olerast.suflyor.session.SessionEngine
+import com.olerast.suflyor.session.SessionError
 import com.olerast.suflyor.session.SessionPlatform
 import com.olerast.suflyor.speech.AsrEngine
 import com.olerast.suflyor.speech.AsrUpdate
+import com.olerast.suflyor.speech.CaptureError
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,6 +102,37 @@ class SessionEngineTest {
 
         session.assertPosition(6, "quiet")
         assertEquals(FIRST_LINE, session.engine.state.lastFinal)
+    }
+
+    @Test fun failedCaptureAllowsRetryAndTimedScrollingUntilStopped() {
+        for (mode in listOf(SessionEngine.Mode.IN_APP, SessionEngine.Mode.OVERLAY)) {
+            val owner = Thread.currentThread()
+            val main = LinkedBlockingQueue<() -> Unit>()
+            val platform = TestPlatform(0)
+            val engine = SessionEngine(object : SessionPlatform by platform {
+                override fun dispatch(action: () -> Unit) {
+                    if (Thread.currentThread() === owner) action() else main.add(action)
+                }
+                override fun logError(message: String, error: Throwable?) {
+                    assertEquals(CaptureError.MicBusy.toString(), message)
+                }
+            }, startCapture = { CaptureError.MicBusy })
+            engine.setScroll(SessionEngine.Scroll.SOUND)
+            engine.start(mode)
+            checkNotNull(main.poll(3, TimeUnit.SECONDS)).invoke()
+            assertEquals(mode, engine.state.mode)
+            assertFalse(engine.state.starting)
+            assertFalse(engine.state.listening)
+            assertTrue(engine.state.error is SessionError.Capture)
+            engine.togglePause()
+            engine.togglePause()
+            checkNotNull(main.poll(3, TimeUnit.SECONDS)).invoke()
+            engine.setScroll(SessionEngine.Scroll.AUTO)
+            assertEquals(null, engine.state.error)
+            assertEquals(1, platform.tasks.size)
+            engine.stop()
+            assertEquals(SessionEngine.Mode.IDLE, engine.state.mode)
+        }
     }
 
     @Test fun timedPracticeNeedsNoAudioAndReleasesTickerOnPause() {
