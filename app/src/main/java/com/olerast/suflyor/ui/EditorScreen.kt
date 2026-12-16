@@ -79,7 +79,7 @@ internal fun EditorScreen(
             text = { Text(stringResource(R.string.editor_discard_message)) },
             confirmButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.editor_discard_action)) } },
             dismissButton = {
-                androidx.compose.foundation.layout.Row {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                     TextButton(onClick = onKeepDraft) { Text(stringResource(R.string.editor_keep_draft)) }
                     TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_cancel)) }
                 }
