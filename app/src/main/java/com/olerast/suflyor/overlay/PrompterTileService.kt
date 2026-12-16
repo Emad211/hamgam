@@ -87,6 +87,7 @@ class QuickStartActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("micRationale", rationaleBefore)
+        outState.putBoolean("requesting", requesting)
         super.onSaveInstanceState(outState)
     }
 
@@ -94,12 +95,27 @@ class QuickStartActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         rationaleBefore = savedInstanceState?.getBoolean("micRationale")
             ?: shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
-        if (savedInstanceState != null) return
+        if (savedInstanceState?.getBoolean("requesting") == true) return
+        App.instance.scripts.whenReady { if (!isFinishing && !isDestroyed) prepare() }
+    }
+
+    private var requesting = false
+
+    private fun prepare() {
+        if (!App.instance.scripts.model.canStart) {
+            startActivity(Intent(this, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_NO_WORDS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finishQuietly()
+            return
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             start()
         } else {
             if (App.instance.settings.micBlocked && !rationaleBefore) showReadiness()
-            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            else {
+                requesting = true
+                micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 

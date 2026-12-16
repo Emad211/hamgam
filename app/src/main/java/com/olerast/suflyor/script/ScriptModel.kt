@@ -28,6 +28,7 @@ class ScriptModel(
     val lang: SpeechLang = SpeechLang.FA,
 ) {
     val spokenTokens: Int = tokens.count { it.spoken }
+    val canStart: Boolean get() = spokenTokens > 0
 
     /** Spoken words: tokens, or characters divided by the characters of an average word in Chinese and Korean. */
     val spokenWords: Int = Math.round(spokenTokens / lang.unitsPerWord)

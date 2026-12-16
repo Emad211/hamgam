@@ -257,4 +257,5 @@
     <string name="editor_discard_message">Your changes have not been saved.</string>
     <string name="editor_discard_action">Discard</string>
     <string name="settings_mic_required">The floating prompter needs microphone access to follow your voice. Tap Allow and choose “While using the app”.</string>
+    <string name="script_no_spoken_words">Add a word to read aloud before starting. Pauses and punctuation don’t count.</string>
 </resources>

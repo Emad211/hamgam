@@ -165,7 +165,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Rehearsal stops when the app goes to the background (onStop); resume listening when it comes back.
-        if (app.scripts.ready && backStack.lastOrNull() == Screen.Rehearsal && app.engine.state.mode == SessionEngine.Mode.IDLE &&
+        if (app.scripts.ready && app.scripts.model.canStart &&
+            backStack.lastOrNull() == Screen.Rehearsal && app.engine.state.mode == SessionEngine.Mode.IDLE &&
             (app.engine.state.scroll == SessionEngine.Scroll.AUTO || Readiness.check(this).mic)
         ) {
             app.engine.start(SessionEngine.Mode.IN_APP)
@@ -430,7 +431,11 @@ class MainActivity : ComponentActivity() {
                         onSave = { title, text -> saveEditor(screen.id, doc, title, text) },
                     )
                 }
-                Screen.Rehearsal -> RehearsalScreen(onBack = ::pop)
+                Screen.Rehearsal -> if (app.scripts.model.canStart) {
+                    RehearsalScreen(onBack = ::pop)
+                } else {
+                    androidx.compose.runtime.LaunchedEffect(screen) { pop() }
+                }
                 is Screen.Settings -> SettingsScreen(
                     page = screen.page,
                     readiness = r,
@@ -561,6 +566,11 @@ class MainActivity : ComponentActivity() {
                 ACTION_MIC_REQUIRED -> {
                     val page = Screen.Settings(SettingsPage.READINESS)
                     if (backStack.last() != page) push(page)
+                }
+                ACTION_NO_WORDS -> app.scripts.whenReady {
+                    if (!isDestroyed) {
+                        app.scripts.currentId?.let { openScript(it) } ?: push(Screen.Editor(null))
+                    }
                 }
                 Intent.ACTION_VIEW -> intent.data?.let(::importUri)
                 Intent.ACTION_SEND -> {
@@ -789,6 +799,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val KEY_BACK_STACK = "backStack"
         internal const val ACTION_MIC_REQUIRED = "com.emadbuilds.hamgam.MIC_REQUIRED"
+        internal const val ACTION_NO_WORDS = "com.emadbuilds.hamgam.NO_WORDS"
         private const val EXTRA_SCREENSHOT_SCREEN = "screenshot_screen"
         private const val EXTRA_SCREENSHOT_READY = "screenshot_ready"
 

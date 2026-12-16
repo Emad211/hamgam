@@ -22,6 +22,7 @@ import com.olerast.suflyor.session.SessionService
 
 /** Why a session over other apps could not start; [message] tells the user what to do. */
 enum class StartProblem(@StringRes val message: Int) {
+    NO_WORDS(R.string.script_no_spoken_words),
     NO_HOST(R.string.start_problem_no_host),
     WINDOW_FAILED(R.string.start_problem_window_failed),
     SERVICE_FAILED(R.string.service_start_failed),
@@ -40,6 +41,7 @@ object OverlayHost {
 
     /** @return null on success, otherwise what the user has to do first. */
     fun startSession(context: Context): StartProblem? {
+        if (!App.instance.scripts.model.canStart) return StartProblem.NO_WORDS
         val a11y = PrompterAccessibilityService.instance
         val canDraw = Settings.canDrawOverlays(context)
         if (a11y == null && !canDraw) {

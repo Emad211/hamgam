@@ -143,7 +143,12 @@ fun ScriptScreen(
                 )
             }
 
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!model.canStart) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(stringResource(R.string.script_no_spoken_words))
+                    ActionButton(stringResource(R.string.script_cd_edit), R.drawable.ic_edit, onClick = onEdit)
+                }
+            } else Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val packsVersionForCard = SpeechPackUi.version
                 val ctx = LocalContext.current
                 val langMissing = SpeechPacks.needsPack(lang) && !remember(packsVersionForCard, lang) { SpeechPacks.isInstalled(ctx, lang) }
