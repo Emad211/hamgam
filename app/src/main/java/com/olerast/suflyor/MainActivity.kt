@@ -110,13 +110,15 @@ class MainActivity : ComponentActivity() {
         readiness = r
         // A second refusal (the rationale was offered before, not any more) is "don't ask again". A first dialog
         // closed with Back also leaves no rationale, but the dialog simply shows again next time: left alone.
-        val refusedForGood = micRationaleBefore && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        val mic = Manifest.permission.RECORD_AUDIO
+        val refusedForGood = permanentMicDenial(result[mic], micRationaleBefore, shouldShowRequestPermissionRationale(mic))
+        app.settings.micBlocked = !r.mic && refusedForGood
         if (r.mic) {
             afterMicGranted?.invoke()
         } else if (practiceRequested) {
             app.engine.setScroll(SessionEngine.Scroll.AUTO)
             push(Screen.Rehearsal)
-        } else if (result.containsKey(Manifest.permission.RECORD_AUDIO) && refusedForGood) {
+        } else if (refusedForGood) {
             openMicSettings()
         }
         practiceRequested = false
@@ -130,6 +132,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        micRationaleBefore = savedInstanceState?.getBoolean("micRationale") ?: false
         savedInstanceState?.getStringArrayList(KEY_BACK_STACK)?.let { saved ->
             val restored = saved.mapNotNull(::decodeScreen)
             if (restored.isNotEmpty()) {
@@ -155,6 +158,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("micRationale", micRationaleBefore)
         outState.putStringArrayList(KEY_BACK_STACK, ArrayList(backStack.map(::encodeScreen)))
     }
 
@@ -192,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (app.settings.micBlocked && Readiness.check(this).mic) app.settings.micBlocked = false
         readiness = checkReadiness()
         PrompterAccessibilityService.stateListeners += a11yListener
         work.results.attach { it(this) }
@@ -375,7 +380,7 @@ class MainActivity : ComponentActivity() {
                     onEdit = { push(Screen.Editor(screen.id)) },
                     onRehearse = {
                         if (app.engine.state.scroll == SessionEngine.Scroll.AUTO || r.mic) push(Screen.Rehearsal)
-                        else if (app.settings.micAsked && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                        else if (app.settings.micBlocked && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
                             app.engine.setScroll(SessionEngine.Scroll.AUTO)
                             push(Screen.Rehearsal)
                         } else {
@@ -449,13 +454,11 @@ class MainActivity : ComponentActivity() {
     private fun requestRuntimePermissions() {
         val mic = Manifest.permission.RECORD_AUDIO
         micRationaleBefore = shouldShowRequestPermissionRationale(mic)
-        // Asked before, not granted, no rationale: denied for good, the system would answer without a dialog.
-        if (!Readiness.check(this).mic && app.settings.micAsked && !micRationaleBefore) {
+        if (!Readiness.check(this).mic && app.settings.micBlocked && !micRationaleBefore) {
             afterMicGranted = null
             openMicSettings()
             return
         }
-        app.settings.micAsked = true
         val perms = mutableListOf(mic)
         if (Build.VERSION.SDK_INT >= 33) perms += Manifest.permission.POST_NOTIFICATIONS
         permissions.launch(perms.toTypedArray())
@@ -463,8 +466,12 @@ class MainActivity : ComponentActivity() {
 
     /** Only app settings can bring the microphone back once it is denied for good. */
     private fun openMicSettings() {
-        toast(getString(R.string.main_mic_blocked))
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        android.app.AlertDialog.Builder(this)
+            .setMessage(R.string.main_mic_blocked)
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.mic_open_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }.show()
     }
 
     private fun withMic(action: () -> Unit) {

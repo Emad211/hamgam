@@ -193,10 +193,9 @@ class Settings(context: Context) {
     fun speechLangFor(doc: ScriptDocument): SpeechLang =
         SpeechLang.fromCode(doc.speechLang) ?: SpeechLang.fromCode(speechLang) ?: SpeechLang.detect(doc)
 
-    /** The microphone permission was requested at least once (tells "never asked" from "denied for good"). */
-    var micAsked: Boolean
-        get() = prefs.getBoolean("micAsked", false)
-        set(v) = prefs.edit { putBoolean("micAsked", v) }
+    var micBlocked: Boolean
+        get() = prefs.getBoolean("micBlocked", false)
+        set(v) = prefs.edit { putBoolean("micBlocked", v) }
 
     /** Seconds of 3-2-1 before timed scrolling starts or resumes; 0 = off. */
     var countdownSec: Int

@@ -245,4 +245,5 @@
     <string name="editor_discard_title">تغییرات دور ریخته شود؟</string>
     <string name="editor_discard_message">تغییرات شما ذخیره نشده است.</string>
     <string name="editor_discard_action">دور ریختن</string>
+    <string name="mic_open_settings">باز کردن تنظیمات برنامه</string>
 </resources>
