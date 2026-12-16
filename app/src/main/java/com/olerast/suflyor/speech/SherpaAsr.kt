@@ -12,6 +12,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.olerast.suflyor.App
+import com.olerast.suflyor.inAppLanguage
 import com.olerast.suflyor.script.SpeechLang
 import java.util.Locale
 
@@ -113,7 +114,19 @@ class SherpaAsr private constructor(
          */
         fun create(context: Context, lang: SpeechLang = SpeechLang.FA, hotwords: Boolean = App.instance.settings.useHotwords): SherpaAsr {
             // A model the user dropped into the custom folder wins over the bundled one.
-            CustomModels.find(context, lang)?.let { return createCustom(it, lang, hotwords) }
+            val customDir = CustomModels.root(context)?.resolve(lang.code)
+            if (customDir?.isDirectory == true) {
+                try {
+                    val found = checkNotNull(CustomModels.inspect(customDir))
+                    return createCustom(found, lang, hotwords)
+                } catch (e: Exception) {
+                    com.olerast.suflyor.diag.DiagLog.e("Custom model rejected", e)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        android.widget.Toast.makeText(context.inAppLanguage(),
+                            com.olerast.suflyor.R.string.custom_model_fallback, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
             if (lang == SpeechLang.EN && com.olerast.suflyor.BuildConfig.EN_FROM_OBB) {
                 val dir = ObbModels.english(context) ?: throw SpeechPackMissing(lang)
                 return createFromFiles(dir, lang, "Zipformer en LibriSpeech 2023-06-26 int8 (store attachment)", "zipformer2", hotwords)
@@ -227,7 +240,7 @@ class SherpaAsr private constructor(
             val vocab = java.io.File(dir, "bpe.vocab")
             val bpe = hotwords && vocab.isFile
             fun pick(stem: String): String {
-                val files = dir.listFiles { f -> f.name.startsWith(stem) && f.name.endsWith(".onnx") }.orEmpty().sortedBy { it.name }
+                val files = dir.listFiles { f -> f.isFile && f.length() > 0 && f.name.startsWith(stem) && f.name.endsWith(".onnx") }.orEmpty().sortedBy { it.name }
                 val file = files.firstOrNull { "int8" in it.name } ?: files.firstOrNull()
                     ?: throw IllegalStateException("${dir.name}: no $stem*.onnx")
                 return file.absolutePath

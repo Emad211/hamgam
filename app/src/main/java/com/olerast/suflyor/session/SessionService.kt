@@ -69,10 +69,10 @@ class SessionService : Service() {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 30) {
-                startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            } else {
-                startForeground(ID, notification)
-            }
+            startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(ID, notification)
+        }
         foreground = true
     }
 

@@ -240,7 +240,7 @@ fun scrollLabel(scroll: SessionEngine.Scroll): Int = when (scroll) {
 @Composable
 fun statusOf(s: SessionEngine.State): Pair<Color, String> = when {
     s.starting || s.loadingModel -> Palette.TextMuted to stringResource(R.string.rehearsal_status_starting)
-    !s.listening -> Palette.TextMuted to stringResource(R.string.rehearsal_status_idle)
+    s.mode == SessionEngine.Mode.IDLE -> Palette.TextMuted to stringResource(R.string.rehearsal_status_idle)
     s.error != null -> Palette.Danger to stringResource(R.string.rehearsal_status_error)
     s.paused -> Palette.Accent to stringResource(R.string.rehearsal_status_paused)
     s.scroll == SessionEngine.Scroll.AUTO ->

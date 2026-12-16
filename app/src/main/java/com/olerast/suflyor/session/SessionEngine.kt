@@ -184,7 +184,7 @@ class SessionEngine internal constructor(
         }
         val old = stale
         // Also load when a running session has no recognizer at all (an earlier load failed).
-        if (old != null || (asr == null && state.mode != Mode.IDLE && !state.starting)) {
+        if (old != null || (asr == null && needsRecognizer() && !state.starting)) {
             swapRecognizer(old)
         } else {
             asr?.setBiasWords(m.biasWords())
@@ -193,15 +193,17 @@ class SessionEngine internal constructor(
     }
 
     /** Frees the model of the old language first (they are large), then loads the new one if a session needs it. */
+    private fun needsRecognizer() = state.mode != Mode.IDLE && !state.paused && state.scroll == Scroll.VOICE
+
     private fun swapRecognizer(old: AsrEngine?) {
-        val running = state.mode != Mode.IDLE
+        val running = needsRecognizer()
         if (running) update { copy(loadingModel = true) }
         Thread({
             if (old != null) {
                 old.release()
                 platform.logInfo("Recognizer released: ${old.lang.code}")
             }
-            if (state.mode != Mode.IDLE) {
+            if (needsRecognizer()) {
                 val error = ensureAsr()
                 update {
                     // A successful load clears an earlier load failure; a new failure replaces it.
@@ -226,7 +228,7 @@ class SessionEngine internal constructor(
     /** 3-2-1 before timed scrolling (voice following needs none: it starts when the reader does). */
     private fun startCountdown() {
         val n = platform.countdownSec
-        if (n <= 0 || !state.listening) return
+        if (n <= 0 || state.mode == Mode.IDLE || state.paused) return
         countdownEndsAt = platform.elapsedRealtime() + n * 1000L
         update { copy(countdown = n) }
     }
@@ -288,9 +290,21 @@ class SessionEngine internal constructor(
         if (state.mode != Mode.IDLE) stop()
         platform.remove(unloadIdle)
         update { copy(mode = mode, starting = true, error = null, paused = false, autoFallback = false, micFailed = false) }
+        resumeSession(mode)
+    }
+
+    private fun resumeSession(mode: Mode) {
         val token = ++sessionToken
+        if (state.scroll == Scroll.AUTO) {
+            update { copy(starting = false, listening = false, error = null, loadingModel = false) }
+            lastTick = platform.elapsedRealtime()
+            startCountdown()
+            platform.post(ticker)
+            return
+        }
+        update { copy(starting = true) }
         Thread({
-            val asrError = ensureAsr()
+            val asrError = if (needsRecognizer()) ensureAsr() else null
             // A take started right after a stop: let the old capture release the mic here, off the main thread.
             AudioCapture.awaitPreviousReleased(1500)
             platform.dispatch { if (token == sessionToken && state.mode == mode && state.starting) continueStart(mode, asrError) }
@@ -371,12 +385,21 @@ class SessionEngine internal constructor(
         platform.post(ticker)
     }
 
-    fun stop() {
+    private fun suspendSession() {
+        sessionToken++
         platform.remove(ticker)
-        capture?.stop()
+        countdownEndsAt = 0L
+        synchronized(lock) { epoch++ }
+        val previous = capture
         capture = null
+        previous?.stop()
+        feeding = false
         monitor?.stop()
         monitor = null
+    }
+
+    fun stop() {
+        suspendSession()
         if (state.mode != Mode.IDLE) platform.logInfo("Session stopped")
         lastRecordings = emptyList()
         // The model stays loaded for a quick next take, then frees its memory: the process lives on with the
@@ -420,14 +443,21 @@ class SessionEngine internal constructor(
 
     fun togglePause() {
         val paused = !state.paused
-        update { copy(paused = paused) }
+        if (state.mode != Mode.IDLE && paused) suspendSession()
+        update { copy(paused = paused, listening = false, starting = false, countdown = 0, recordings = emptyList()) }
         platform.logInfo(if (paused) "Paused" else "Resumed")
-        if (!paused && state.scroll == Scroll.AUTO) startCountdown()
+        if (!paused && state.mode != Mode.IDLE) resumeSession(state.mode)
     }
 
     fun setScroll(scroll: Scroll) {
+        if (scroll == state.scroll) return
+        val running = state.mode != Mode.IDLE && !state.paused
+        if (running) suspendSession()
         autoCarry = 0.0
-        update { copy(scroll = scroll) }
+        update {
+            copy(scroll = scroll, countdown = 0, listening = false, autoFallback = false,
+                micFailed = false, error = null, recordings = emptyList(), silencedBySystem = null)
+        }
         platform.logInfo(
             when (scroll) {
                 Scroll.AUTO -> "Scroll: auto, ${platform.autoScrollWpm} wpm"
@@ -435,10 +465,7 @@ class SessionEngine internal constructor(
                 Scroll.VOICE -> "Scroll: voice"
             },
         )
-        if (scroll == Scroll.AUTO) startCountdown() else {
-            countdownEndsAt = 0L
-            update { copy(countdown = 0) }
-        }
+        if (running) resumeSession(state.mode)
     }
 
     fun setForegroundApp(pkg: String) {
@@ -604,7 +631,7 @@ class SessionEngine internal constructor(
             }
             val talking = now - lastVoiceAt < SOUND_HOLD_MS
             val timed = st.scroll == Scroll.AUTO || st.autoFallback || st.micFailed || (st.scroll == Scroll.SOUND && talking)
-            if (st.listening && !st.paused && countdownEndsAt == 0L && timed) {
+            if ((st.listening || st.scroll == Scroll.AUTO) && !st.paused && countdownEndsAt == 0L && timed) {
                 // The speed is in words; Chinese and Korean scripts move by characters.
                 autoCarry += platform.autoScrollWpm / 60.0 * dt * lang.unitsPerWord
                 if (autoCarry >= 1.0) {
@@ -621,7 +648,7 @@ class SessionEngine internal constructor(
                     update { copy(position = pos, nextToken = next) }
                 }
             }
-            platform.post(this, 100)
+            if (!state.paused && state.mode != Mode.IDLE) platform.post(this, 100)
         }
     }
 

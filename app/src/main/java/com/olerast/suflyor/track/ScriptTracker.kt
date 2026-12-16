@@ -69,10 +69,9 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         }
     }
 
-    // DP rows, allocated once: only rows i-1 and i are live, plus a copy of row m-1 for candidate extraction.
+    // The last two rows supply the full and partial candidates.
     private val rowA = Row(words.size + 1)
     private val rowB = Row(words.size + 1)
-    private val rowPrevLast = Row(words.size + 1)
 
     init {
         val stems = words.map { lang.stem(it) }
@@ -98,6 +97,7 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
 
     private var pendingTarget = -1
     private var lastHyp: List<String> = emptyList()
+    private var lastNumber: String? = null
 
     data class Update(
         val moved: Boolean,
@@ -118,6 +118,7 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         position = toPosition.coerceIn(0, size)
         pendingTarget = -1
         lastHyp = emptyList()
+        lastNumber = null
     }
 
     /** Manual jump (tap on a word): next expected word becomes the first spoken word at or after [tokenIndex]. */
@@ -132,13 +133,33 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         val soft = lang.softFillers
         val heard = hypothesis.filter { it.isNotEmpty() && it !in lang.fillers && (it !in soft || it in vocabSet) }
         val hyp = lang.prepareHypothesis(heard, vocabSet, scriptHasDigits, chains).takeLast(lang.tail)
-        if (hyp.isEmpty() || hyp == lastHyp || size == 0) return noMove("no new words")
+        val number = heard.lastOrNull()?.takeIf { it.firstOrNull()?.isDigit() == true }
+        if (hyp.isEmpty() || (hyp == lastHyp && number == lastNumber) || size == 0) return noMove("no new words")
         lastHyp = hyp
+        lastNumber = number
 
-        val candidates = align(hyp)
+        // A complete phrase at the cursor wins a tie with an identical later sentence.
+        if (hyp.size >= 3 && position + hyp.size <= size &&
+            hyp.indices.all { hyp[it] == words[position + it] && weights[position + it] > 0f }) {
+            val end = position + hyp.size - 1
+            val exact = Candidate(end, hyp.size.toFloat(), hyp.size, hyp.size.toFloat(), position, false)
+            pendingTarget = -1
+            return move(withFinalNumber(end + 1, number), exact, "follow")
+        }
+
+        if (size > 512) {
+            val local = align(hyp, maxOf(0, position - 64), minOf(size, position + 64))
+            val near = local.maxByOrNull { net(it) }
+            if (near != null && near.strong >= 2 && wordDelta(near.end + 1) in 0..FOLLOW_MAX &&
+                local.none { abs(it.end - near.end) > 3 && net(it) >= net(near) - NEAR_MARGIN }) {
+                pendingTarget = -1
+                return move(withFinalNumber(near.end + 1, number), near, "follow")
+            }
+        }
+        val candidates = align(hyp, 0, size)
         if (candidates.isEmpty()) return noMove("no match")
         val best = candidates.maxBy { net(it) }
-        val target = best.end + 1
+        val target = withFinalNumber(best.end + 1, number)
         val delta = wordDelta(target)
 
         if (delta in 0..FOLLOW_MAX) {
@@ -174,6 +195,10 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         pendingTarget = -1
         return move(target, best, if (delta < 0) "back (retake)" else "jump ahead")
     }
+
+    // Digits have zero weight. Only an already matched final text span can carry its exact code.
+    private fun withFinalNumber(target: Int, number: String?): Int =
+        if (target == size - 1 && number == words.last()) size else target
 
     private fun move(target: Int, c: Candidate, reason: String): Update {
         val moved = target != position
@@ -227,22 +252,20 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
      * Local alignment of [hyp] against the whole script. Returns, for every script word that the hypothesis' last
      * (or second to last) word matches, the best path ending there.
      */
-    private fun align(hyp: List<String>): List<Candidate> {
+    private fun align(hyp: List<String>, from: Int, until: Int): List<Candidate> {
         val m = hyp.size
-        val w = size
         // Similarity rows per heard word, kept while the word stays in the tail.
         simCache.keys.retainAll(hyp.toSet())
-        val sims = Array(m) { i -> simCache.getOrPut(hyp[i]) { FloatArray(vocab.size) { v -> lang.similarity(hyp[i], vocab[v]) } } }
+        val sims = Array(m) { i -> simCache.getOrPut(hyp[i]) { FloatArray(vocab.size) { Float.NaN } } }
         val lastMayBePrefix = lang.canBePrefix(hyp[m - 1])
         var prev = rowA
         var cur = rowB
-        prev.clear()
-        rowPrevLast.clear()
+        prev.clear(from, until + 1)
         for (i in 1..m) {
             val word = hyp[i - 1]
             val simRow = sims[i - 1]
-            cur.clearCell(0)
-            for (j in 1..w) {
+            cur.clearCell(from)
+            for (j in from + 1..until) {
                 val sj = j - 1
                 var weight = weights[sj]
                 if (weight == 0f) {
@@ -252,7 +275,12 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
                     cur.prefix[j] = false
                     continue
                 }
-                var sim = simRow[vocabId[sj]]
+                val id = vocabId[sj]
+                var sim = simRow[id]
+                if (sim.isNaN()) {
+                    sim = lang.similarity(word, vocab[id])
+                    simRow[id] = sim
+                }
                 var isMatch = sim >= MATCH_SIM
                 var isStrong = isMatch
                 // The recognizer's last word is often still being spoken ("вз" of "взгляни"): a prefix counts, weakly.
@@ -323,14 +351,14 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
                 cur.start[j] = st
                 cur.prefix[j] = pre
             }
-            if (i == m - 1) rowPrevLast.copyRow(cur)
             val t = prev
             prev = cur
             cur = t
         }
         val last = prev
         val out = ArrayList<Candidate>()
-        for (j in 1..w) {
+        val rowPrevLast = cur
+        for (j in from + 1..until) {
             var bestScore = 0f
             var bestRow: Row? = null
             if (m >= 2 && rowPrevLast.ends[j]) {
@@ -365,15 +393,15 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
         val start = IntArray(n) { -1 }
         val prefix = BooleanArray(n)
 
-        fun clear() {
-            h.fill(0f)
-            strong.fill(0)
-            ev.fill(0f)
-            ends.fill(false)
-            scriptGap.fill(0)
-            hypGap.fill(0)
-            start.fill(-1)
-            prefix.fill(false)
+        fun clear(from: Int, until: Int) {
+            h.fill(0f, from, until)
+            strong.fill(0, from, until)
+            ev.fill(0f, from, until)
+            ends.fill(false, from, until)
+            scriptGap.fill(0, from, until)
+            hypGap.fill(0, from, until)
+            start.fill(-1, from, until)
+            prefix.fill(false, from, until)
         }
 
         /** Column 0 is "nothing matched yet"; every other cell is rewritten on each row. */
@@ -400,16 +428,6 @@ class ScriptTracker(tokens: List<Token>, private val lang: SpeechLang = SpeechLa
             prefix[to] = prefix[from]
         }
 
-        fun copyRow(src: Row) {
-            src.h.copyInto(h)
-            src.strong.copyInto(strong)
-            src.ev.copyInto(ev)
-            src.ends.copyInto(ends)
-            src.scriptGap.copyInto(scriptGap)
-            src.hypGap.copyInto(hypGap)
-            src.start.copyInto(start)
-            src.prefix.copyInto(prefix)
-        }
     }
 
     private fun isSpokenPrefix(partial: String, word: String): Boolean =

@@ -548,7 +548,7 @@ class OverlayController(private val context: Context, private val windowType: In
         val red = Color.rgb(255, 80, 80)
         val (color, label) = when {
             s.starting || s.loadingModel -> Color.GRAY to R.string.overlay_status_starting
-            !s.listening -> Color.GRAY to R.string.overlay_status_stopped
+            s.mode == SessionEngine.Mode.IDLE -> Color.GRAY to R.string.overlay_status_stopped
             // A failed model or microphone must not look like "listening" while the text stands still.
             s.error != null -> red to R.string.overlay_status_error
             s.paused -> PrompterView.ACCENT to R.string.overlay_status_paused

@@ -250,4 +250,5 @@
     <string name="script_unreadable">Unable to read the script. The original was kept.</string>
     <string name="backup_incomplete">Backup cancelled. Could not read %1$d scripts: %2$s</string>
     <string name="service_start_failed">Android could not start the Hamgam service. Check microphone access and background restrictions.</string>
+    <string name="custom_model_fallback">Custom model is incomplete or incompatible. Trying the default model.</string>
 </resources>

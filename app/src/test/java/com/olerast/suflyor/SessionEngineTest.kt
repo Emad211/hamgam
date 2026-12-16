@@ -100,6 +100,20 @@ class SessionEngineTest {
         assertEquals(FIRST_LINE, session.engine.state.lastFinal)
     }
 
+    @Test fun timedPracticeNeedsNoAudioAndReleasesTickerOnPause() {
+        val s = Session()
+        s.engine.setScroll(SessionEngine.Scroll.AUTO)
+        s.engine.start(SessionEngine.Mode.IN_APP)
+        assertEquals(false, s.engine.state.starting)
+        assertEquals(false, s.engine.state.listening)
+        assertEquals(1, s.platform.tasks.size)
+        s.engine.togglePause()
+        assertEquals(0, s.platform.tasks.size)
+        s.engine.togglePause()
+        assertEquals(1, s.platform.tasks.size)
+        s.engine.stop()
+    }
+
     private class Session(leadWords: Int = 0) {
         val platform = TestPlatform(leadWords)
         val recognizer = ScriptedRecognizer()
@@ -176,8 +190,9 @@ class SessionEngineTest {
             while (queuedUpdates.isNotEmpty()) queuedUpdates.removeFirst().invoke()
         }
 
-        override fun post(task: Runnable, delayMs: Long) = error("Unexpected session timer")
-        override fun remove(task: Runnable) = Unit
+        val tasks = mutableSetOf<Runnable>()
+        override fun post(task: Runnable, delayMs: Long) { tasks.add(task) }
+        override fun remove(task: Runnable) { tasks.remove(task) }
         override fun createRecognizer(lang: SpeechLang) = error("Unexpected recognizer creation")
         override fun createMonitor(sessionId: () -> Int, onUpdate: (List<RecordingMonitor.Rec>) -> Unit) =
             error("Unexpected recording monitor creation")

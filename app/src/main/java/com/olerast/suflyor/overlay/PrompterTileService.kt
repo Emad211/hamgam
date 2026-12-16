@@ -80,6 +80,10 @@ class QuickStartActivity : ComponentActivity() {
     }
 
     private fun start() {
+        if (!App.instance.scripts.ready) {
+            App.instance.scripts.whenReady { if (!isFinishing && !isDestroyed) start() }
+            return
+        }
         val problem = OverlayHost.startSession(this)
         if (problem != null) {
             Toast.makeText(this, getString(problem.message), Toast.LENGTH_LONG).show()

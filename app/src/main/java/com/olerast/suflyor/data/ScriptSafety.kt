@@ -1,5 +1,8 @@
 package com.olerast.suflyor.data
 
+import com.olerast.suflyor.doc.DocumentImporter
+import com.olerast.suflyor.doc.ImportError
+import com.olerast.suflyor.doc.ImportException
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.file.Files
@@ -28,6 +31,18 @@ internal fun <T : Any> completeBackup(
     if (failed.isEmpty()) return docs
     missing(failed)
     return null
+}
+
+internal fun readLimited(input: java.io.InputStream, limit: Int = DocumentImporter.MAX_BYTES): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(64 * 1024)
+    while (true) {
+        val n = input.read(buf)
+        if (n < 0) break
+        if (n > limit - out.size()) throw ImportException(ImportError.FileTooBig(DocumentImporter.MAX_MB))
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
 }
 
 /** Main thread only. Keep completed work across the gap between two Activity instances. */

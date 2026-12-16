@@ -31,6 +31,14 @@ class ScriptSafetyTest {
         assertEquals(listOf("a", "c"), missing)
     }
 
+    @Test fun streamLimitIncludesExactBoundaryAndRejectsNextByte() {
+        val input = "abcd".toByteArray()
+        assertArrayEquals(input, readLimited(input.inputStream(), 4))
+        assertThrows(com.olerast.suflyor.doc.ImportException::class.java) {
+            readLimited(input.inputStream(), 3)
+        }
+    }
+
     @Test fun deliverySurvivesRotationExactlyOnce() {
         val results = PendingResults<String>()
         val seen = mutableListOf<String>()

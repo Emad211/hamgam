@@ -49,13 +49,14 @@ fun EditorScreen(
     initialText: String,
     /** The script's own speech language, so the count follows the same word rules as the saved script. */
     speechLang: String? = null,
+    saving: Boolean = false,
     onCancel: () -> Unit,
     onSave: (title: String, text: String) -> Unit,
 ) {
     // Saveable: typed text survives the app being killed in the background.
     var title by rememberSaveable { mutableStateOf(initialTitle) }
     var text by rememberSaveable { mutableStateOf(initialText) }
-    val canSave = text.isNotBlank()
+    val canSave = !saving && text.isNotBlank()
     val untitled = stringResource(R.string.common_untitled)
     // Live length of the take: counted like the saved script, off the main thread, after typing pauses.
     var words by remember { mutableIntStateOf(-1) }
@@ -86,6 +87,7 @@ fun EditorScreen(
                 }
                 BasicTextField(
                     value = title,
+                    readOnly = saving,
                     onValueChange = { title = it },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Text),
@@ -104,6 +106,7 @@ fun EditorScreen(
                 }
                 BasicTextField(
                     value = text,
+                    readOnly = saving,
                     onValueChange = { text = it },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text, fontSize = 18.sp, lineHeight = 27.sp),
                     cursorBrush = SolidColor(Palette.Accent),

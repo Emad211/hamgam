@@ -6,7 +6,6 @@ import com.olerast.suflyor.script.ScriptLayout
 import com.olerast.suflyor.script.SpeechLang
 import com.olerast.suflyor.track.ScriptTracker
 import org.junit.Assert.assertEquals
-import org.junit.Ignore
 import org.junit.Test
 
 class PersianBoundaryTest {
@@ -28,7 +27,6 @@ class PersianBoundaryTest {
         assertEquals(false, tracker.onHypothesis(fa.words("مکث کوتاه")).moved)
     }
 
-    @Ignore("Identical sentences leave the tracker at 0 instead of 4 on the first complete hypothesis")
     @Test fun repeatedPartialDoesNotSkipAnIdenticalSentenceAfterSeek() {
         val phrase = "درخت سبز شکوفه داد"
         val tracker = tracker("$phrase. [مکث] $phrase.")
@@ -47,7 +45,22 @@ class PersianBoundaryTest {
         assertEquals(tracker.size, tracker.position)
     }
 
-    @Ignore("An exact final numeric code is discarded, leaving the tracker one token short")
+    @Test fun digitsAloneCannotJumpAndWrongCodeDoesNotFinish() {
+        val t = tracker("شماره پیگیری ۱۲۳۴")
+        t.onHypothesis(fa.words("1234"))
+        assertEquals(0, t.position)
+        t.onHypothesis(fa.words("شماره پیگیری 1235"))
+        assertEquals(2, t.position)
+        t.onHypothesis(fa.words("شماره پیگیری 1234"))
+        assertEquals(3, t.position)
+    }
+
+    @Test fun distantDistinctPhraseStillFoundInLongScript() {
+        val t = tracker("مسافران شهر بزرگ رسیدند. ".repeat(180) + "درخت سبز شکوفه داد امروز")
+        t.onHypothesis(fa.words("درخت سبز شکوفه داد امروز"))
+        assertEquals(t.size, t.position)
+    }
+
     @Test fun finalNumericCodeCanFinish() {
         val tracker = tracker("شماره پیگیری ۱۲۳۴")
         tracker.onHypothesis(fa.words("شماره پیگیری 1234"))

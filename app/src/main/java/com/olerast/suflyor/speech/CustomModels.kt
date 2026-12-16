@@ -25,16 +25,27 @@ object CustomModels {
 
     fun find(context: Context, lang: SpeechLang): Found? {
         val dir = File(root(context) ?: return null, lang.code)
-        if (!File(dir, "tokens.txt").isFile) return null
+        return inspect(dir)
+    }
+
+    internal fun inspect(dir: File): Found? {
+        if (!File(dir, "tokens.txt").let { it.isFile && it.length() > 0 }) return null
         val onnx = dir.listFiles { f -> f.isFile && f.name.endsWith(".onnx") }.orEmpty().sortedBy { it.name }
         if (onnx.isEmpty()) return null
-        val meta = File(dir, "model.json").takeIf { it.isFile }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
+        val meta = File(dir, "model.json").takeIf { it.isFile }?.let {
+            runCatching { JSONObject(it.readText()) }.getOrNull() ?: return null
+        }
+        if (onnx.any { it.length() == 0L }) return null
         val type = meta?.optString("type").orEmpty()
         val label = "custom: " + (meta?.optString("label").orEmpty().ifEmpty { dir.absolutePath })
-        val isTransducer = onnx.any { it.name.startsWith("encoder") } && onnx.any { it.name.startsWith("joiner") }
-        return if (isTransducer) {
+        val parts = listOf("encoder", "decoder", "joiner")
+        val ctc = type == "nemo_ctc" || type == "zipformer2_ctc"
+        val transducer = parts.any { stem -> onnx.any { it.name.startsWith(stem) } }
+        return if (transducer) {
+            if (ctc || parts.any { stem -> onnx.none { it.name.startsWith(stem) } }) return null
             Found(dir, Kind.TRANSDUCER, label, type.ifEmpty { "zipformer2" }, null)
         } else {
+            if (type.isNotEmpty() && !ctc) return null
             val model = onnx.firstOrNull { "int8" in it.name } ?: onnx.first()
             Found(dir, if (type == "zipformer2_ctc") Kind.ZIPFORMER2_CTC else Kind.NEMO_CTC, label, type, model)
         }

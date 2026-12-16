@@ -55,7 +55,7 @@ import com.olerast.suflyor.ui.text
 import com.olerast.suflyor.ui.toEditableText
 import com.olerast.suflyor.doc.ScriptArchive
 import com.olerast.suflyor.script.SpeechLang
-import java.io.ByteArrayOutputStream
+import com.olerast.suflyor.data.readLimited
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
     class Work : ViewModel() {
         internal val results = PendingResults<MainActivity.() -> Unit>()
         internal var inboxBusy = false
-        internal var saving = false
+        internal var saving by mutableStateOf(false)
     }
     private val work by viewModels<Work>()
 
@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var afterMicGranted: (() -> Unit)? = null
+    private var practiceRequested = false
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importUri) }
 
@@ -112,9 +113,13 @@ class MainActivity : ComponentActivity() {
         val refusedForGood = micRationaleBefore && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
         if (r.mic) {
             afterMicGranted?.invoke()
+        } else if (practiceRequested) {
+            app.engine.setScroll(SessionEngine.Scroll.AUTO)
+            push(Screen.Rehearsal)
         } else if (result.containsKey(Manifest.permission.RECORD_AUDIO) && refusedForGood) {
             openMicSettings()
         }
+        practiceRequested = false
         afterMicGranted = null
     }
 
@@ -132,17 +137,19 @@ class MainActivity : ComponentActivity() {
                 backStack.addAll(restored)
             }
         }
-        backStack.filterIsInstance<Screen.Script>().lastOrNull()?.let {
-            if (it.id != app.scripts.currentId && !app.scripts.select(it.id)) {
+        val restoredId = backStack.filterIsInstance<Screen.Script>().lastOrNull()?.id
+        if (restoredId != null) app.scripts.whenReady {
+            if (!isDestroyed && restoredId != app.scripts.currentId) {
                 backStack.clear()
                 backStack.add(Screen.Library)
+                selectScript(restoredId)
             }
         }
         readiness = checkReadiness()
         setContent { SuflyorTheme { Root() } }
         if (savedInstanceState == null) {
             handleIncoming(intent)
-            openScreenForScreenshot(intent)
+            app.scripts.whenReady { if (!isDestroyed) openScreenForScreenshot(intent) }
         }
     }
 
@@ -154,8 +161,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Rehearsal stops when the app goes to the background (onStop); resume listening when it comes back.
-        if (backStack.lastOrNull() == Screen.Rehearsal && app.engine.state.mode == SessionEngine.Mode.IDLE &&
-            Readiness.check(this).mic
+        if (app.scripts.ready && backStack.lastOrNull() == Screen.Rehearsal && app.engine.state.mode == SessionEngine.Mode.IDLE &&
+            (app.engine.state.scroll == SessionEngine.Scroll.AUTO || Readiness.check(this).mic)
         ) {
             app.engine.start(SessionEngine.Mode.IN_APP)
         }
@@ -200,45 +207,47 @@ class MainActivity : ComponentActivity() {
     private fun importStudioInbox() {
         val state = work
         if (state.inboxBusy) return
-        val inbox = File(getExternalFilesDir(null) ?: return, "inbox")
-        if (!inbox.isDirectory) {
-            inbox.mkdirs()
-            return
-        }
-        val files = inbox.listFiles { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part") }
-            .orEmpty().sortedBy { it.lastModified() }
-        if (files.isEmpty()) return
-        val done = File(inbox, "done").apply { mkdirs() }
+        val root = getExternalFilesDir(null) ?: return
         state.inboxBusy = true
-        Thread {
-            val docs = files.mapNotNull { f ->
-                runCatching {
-                    if (f.length() > DocumentImporter.MAX_BYTES) throw ImportException(ImportError.FileTooBig(DocumentImporter.MAX_MB))
-                    f to DocumentImporter.checkSize(
-                        DocumentImporter.import(f.readBytes(), f.name, null, f.nameWithoutExtension) { b, t -> PdfTextExtractor.extract(this, b, t) },
-                    )
-                }.onFailure { DiagLog.e("Studio inbox: couldn't import ${f.name}", it) }.getOrNull()
-            }
-            runOnUiThread {
-                state.results.send {
-                    state.inboxBusy = false
-                    var lastId: String? = null
-                    var saved = 0
-                    for ((file, doc) in docs) {
-                        val existing = app.scripts.items.firstOrNull { it.title == doc.title }
+        app.scripts.enqueue {
+            var saved = 0
+            var lastId: String? = null
+            var failed = false
+            try {
+                val inbox = File(root, "inbox").apply { mkdirs() }
+                val files = inbox.listFiles { f -> f.isFile && !f.name.startsWith(".") && !f.name.endsWith(".part") }
+                    .orEmpty().sortedBy { it.lastModified() }
+                val done = File(inbox, "done").apply { mkdirs() }
+                for (file in files) {
+                    runCatching {
+                        val bytes = file.inputStream().use { readLimited(it) }
+                        val doc = DocumentImporter.checkSize(
+                            DocumentImporter.import(bytes, file.name, null, file.nameWithoutExtension) { b, t -> PdfTextExtractor.extract(this, b, t) },
+                        )
+                        val existing = app.scripts.idForTitle(doc.title)
                         val id = if (existing == null) app.scripts.add(doc)
-                            else existing.id.takeIf { app.scripts.update(it, doc) }
-                        if (id == null) continue
-                        lastId = id
-                        saved++
-                        if (!file.renameTo(File(done, file.name))) toast(getString(R.string.import_error_generic))
+                            else existing.takeIf { app.scripts.update(it, doc) }
+                        if (id != null) {
+                            lastId = id
+                            saved++
+                            check(file.renameTo(File(done, file.name)))
+                        }
+                    }.onFailure {
+                        failed = true
+                        DiagLog.e("Studio inbox import failed", it)
                     }
-                    lastId?.let(::openScript)
-                    if (saved > 0) toast(getString(R.string.studio_imported, saved))
-                    if (docs.size < files.size) toast(getString(R.string.import_error_generic))
+                }
+            } finally {
+                runOnUiThread {
+                    state.results.send {
+                        state.inboxBusy = false
+                        lastId?.let(this::openScript)
+                        if (saved > 0) toast(getString(R.string.studio_imported, saved))
+                        if (failed) toast(getString(R.string.import_error_generic))
+                    }
                 }
             }
-        }.start()
+        }
     }
 
     override fun onPause() {
@@ -315,11 +324,19 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun pop() {
+        if (work.saving && backStack.last() is Screen.Editor) return
         if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
     }
 
+    private fun selectScript(id: String) {
+        val state = work
+        app.scripts.enqueue {
+            if (app.scripts.select(id)) runOnUiThread { state.results.send { openScript(id) } }
+        }
+    }
+
     private fun openScript(id: String) {
-        if (app.scripts.currentId != id && !app.scripts.select(id)) return
+        if (app.scripts.currentId != id) return
         backStack.clear()
         backStack.add(Screen.Library)
         backStack.add(Screen.Script(id))
@@ -327,6 +344,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Root() {
+        if (!app.scripts.ready) return
         val r = readiness ?: Readiness.check(this)
         val screen = backStack.last()
         if (screen is Screen.Script && screen.id != app.scripts.currentId) {
@@ -338,9 +356,7 @@ class MainActivity : ComponentActivity() {
             when (screen) {
                 Screen.Library -> LibraryScreen(
                     readiness = r,
-                    onOpen = { id ->
-                        if (app.scripts.select(id)) push(Screen.Script(id))
-                    },
+                    onOpen = ::selectScript,
                     onSettings = { push(Screen.Settings()) },
                     onFixReadiness = { push(Screen.Settings(SettingsPage.READINESS)) },
                     onPickFile = { pickFile.launch(MIME_TYPES) },
@@ -353,12 +369,25 @@ class MainActivity : ComponentActivity() {
                     readiness = r,
                     onBack = ::pop,
                     onEdit = { push(Screen.Editor(screen.id)) },
-                    onRehearse = { withMic { push(Screen.Rehearsal) } },
+                    onRehearse = {
+                        if (app.engine.state.scroll == SessionEngine.Scroll.AUTO || r.mic) push(Screen.Rehearsal)
+                        else if (app.settings.micAsked && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+                            app.engine.setScroll(SessionEngine.Scroll.AUTO)
+                            push(Screen.Rehearsal)
+                        } else {
+                            practiceRequested = true
+                            withMic { push(Screen.Rehearsal) }
+                        }
+                    },
                     onStartOverlay = { target -> withMic { startOverlay(target) } },
                     onFixReadiness = { push(Screen.Settings(SettingsPage.READINESS)) },
                     onShare = { shareScript(screen.id) },
                     onDuplicate = {
-                        app.scripts.duplicate(screen.id) { getString(R.string.script_copy_title, it) }?.let(::openScript)
+                        val state = work
+                        app.scripts.enqueue {
+                            val id = app.scripts.duplicate(screen.id) { getString(R.string.script_copy_title, it) }
+                            if (id != null) runOnUiThread { state.results.send { openScript(id) } }
+                        }
                     },
                     onDelete = {
                         app.scripts.delete(screen.id)
@@ -369,6 +398,7 @@ class MainActivity : ComponentActivity() {
                     val doc = screen.id?.let { app.scripts.documentOf(it) }
                     EditorScreen(
                         isNew = screen.id == null,
+                        saving = work.saving,
                         initialTitle = doc?.title.orEmpty(),
                         initialText = doc?.toEditableText().orEmpty(),
                         speechLang = doc?.speechLang,
@@ -440,23 +470,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun saveEditor(id: String?, old: ScriptDocument?, title: String, text: String) {
-        val format = old?.format ?: ScriptDocument.FORMAT_TEXT
-        val doc = try {
-            DocumentImporter.checkSize(
-                MarkdownImporter.parse(text, title).copy(title = title, format = format, speechLang = old?.speechLang),
-            )
-        } catch (e: ImportException) {
-            toast(e.error.text(this))
-            return
-        }
-        if (doc.isEmpty) {
-            toast(getString(R.string.main_no_words))
-            return
-        }
-        if (id == null) {
-            app.scripts.add(doc)?.let(::openScript)
-        } else {
-            if (app.scripts.update(id, doc)) pop()
+        val state = work
+        if (state.saving) return
+        state.saving = true
+        app.scripts.enqueue {
+            val result = runCatching {
+                val doc = DocumentImporter.checkSize(
+                    MarkdownImporter.parse(text, title).copy(title = title,
+                        format = old?.format ?: ScriptDocument.FORMAT_TEXT, speechLang = old?.speechLang),
+                )
+                if (doc.isEmpty) {
+                    runOnUiThread { state.results.send { toast(getString(R.string.main_no_words)) } }
+                    return@runCatching null
+                }
+                if (id == null) app.scripts.add(doc) else id.takeIf { app.scripts.update(it, doc) }
+            }
+            runOnUiThread {
+                state.results.send {
+                    state.saving = false
+                    result.onSuccess { saved ->
+                        if (saved != null && backStack.last() == Screen.Editor(id)) {
+                            if (id == null) openScript(saved) else pop()
+                        }
+                    }.onFailure {
+                        toast(if (it is ImportException) it.error.text(this)
+                            else getString(R.string.library_save_failed, it.javaClass.simpleName))
+                    }
+                }
+            }
         }
     }
 
@@ -498,14 +539,15 @@ class MainActivity : ComponentActivity() {
     /** One script from a document, or many from a backup archive. */
     private sealed interface Imported {
         data class One(val doc: ScriptDocument) : Imported
+        data class Pack(val uri: Uri) : Imported
         /** A restored backup: the scripts are already written (in the background); the list only needs a refresh. */
         data class Many(val saved: Int, val skipped: Int, val duplicates: Int, val failed: Int) : Imported
     }
 
-    private fun onImported(result: Imported) = when (result) {
-        is Imported.One -> addScript(result.doc)
+    private fun onImported(result: Imported, id: String?) = when (result) {
+        is Imported.One -> id?.let(::openScript)
+        is Imported.Pack -> installSpeechPack(result.uri)
         is Imported.Many -> {
-            app.scripts.refresh()
             DiagLog.i("Backup restored: ${result.saved} scripts, ${result.skipped} skipped, " +
                 "${result.duplicates} duplicates, ${result.failed} write failures")
             toast(buildString {
@@ -522,10 +564,18 @@ class MainActivity : ComponentActivity() {
     /** Parsing can take a moment on a long text: never on the main thread. */
     private fun importInBackground(parse: () -> Imported) {
         val state = work
-        Thread {
-            val result = runCatching(parse)
+        app.scripts.enqueue {
+            val result = runCatching {
+                val parsed = parse()
+                val id = when (parsed) {
+                    is Imported.One -> app.scripts.add(parsed.doc)
+                    is Imported.Many -> { app.scripts.refresh(); null }
+                    is Imported.Pack -> null
+                }
+                parsed to id
+            }
             runOnUiThread { state.results.send {
-                result.onSuccess(this::onImported).onFailure {
+                result.onSuccess { (parsed, id) -> onImported(parsed, id) }.onFailure {
                     if (it is ImportException) {
                         DiagLog.e("Import failed: ${it.error}")
                         toast(it.error.text(this))
@@ -539,13 +589,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } }
-        }.start()
-    }
-
-    private fun addScript(doc: ScriptDocument) {
-        val id = app.scripts.add(doc) ?: return
-        openScript(id)
-        DiagLog.i("Script: “${doc.title}” (${doc.format}), ${doc.paragraphs.size} paragraphs, ${app.scripts.model.spokenTokens} words")
+        }
     }
 
     private fun importUri(uri: Uri) {
@@ -555,29 +599,16 @@ class MainActivity : ComponentActivity() {
             toast(ImportError.CannotOpen.text(this))
             return
         }
-        // A speech pack opened from the browser's downloads: installed, not imported as a script.
-        if (queryName(uri)?.let { it.startsWith("suflyor-speech-") && it.endsWith(".zip") } == true) {
-            installSpeechPack(uri)
-            return
-        }
         toast(getString(R.string.import_opening))
         val untitled = getString(R.string.common_untitled)
         importInBackground {
             val name = queryName(uri)
+            if (name != null && name.startsWith("suflyor-speech-") && name.endsWith(".zip")) {
+                return@importInBackground Imported.Pack(uri)
+            }
             val mime = contentResolver.getType(uri)
-            val bytes = contentResolver.openInputStream(uri)?.use { input ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(64 * 1024)
-                var total = 0
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > DocumentImporter.MAX_BYTES) throw ImportException(ImportError.FileTooBig(DocumentImporter.MAX_MB))
-                    out.write(buf, 0, n)
-                }
-                out.toByteArray()
-            } ?: throw ImportException(ImportError.CannotOpen)
+            val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it) }
+                ?: throw ImportException(ImportError.CannotOpen)
             if (ScriptArchive.isArchive(bytes)) {
                 // A backup: every script inside that parses and fits; the rest is counted, not fatal. Writing up to
                 // hundreds of files happens here, off the main thread.
@@ -652,9 +683,9 @@ class MainActivity : ComponentActivity() {
     private fun archiveName() = "suflyor-scripts-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".zip"
 
     private fun writeArchive(uri: Uri) {
-        Thread {
+        app.scripts.enqueue {
             val result = runCatching {
-                val docs = app.scripts.allDocuments() ?: return@Thread
+                val docs = app.scripts.allDocuments() ?: return@enqueue
                 val scripts = docs.map { ScriptArchive.Entry(it.title, it.toEditableText(), it.speechLang) }
                 // "wt": some providers don't truncate on "w", and an older, longer zip would leave a broken tail.
                 contentResolver.openOutputStream(uri, "wt")?.use { ScriptArchive.write(scripts, it) } ?: error("no output stream")
@@ -669,7 +700,7 @@ class MainActivity : ComponentActivity() {
                     toast(getString(R.string.backup_failed, it.message ?: it.javaClass.simpleName))
                 }
             }
-        }.start()
+        }
     }
 
     private fun shareScript(id: String) {
@@ -688,12 +719,14 @@ class MainActivity : ComponentActivity() {
 
     private fun importClipboard() {
         val cm = getSystemService(ClipboardManager::class.java)
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (text.isNullOrBlank()) {
-            toast(getString(R.string.import_clipboard_empty))
-            return
+        val item = runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0) }.getOrNull()
+        val text = item?.text
+        when {
+            text == null && item?.uri != null -> item.uri?.let(::importUri)
+            text == null || text.isEmpty() -> toast(getString(R.string.import_clipboard_empty))
+            text.length > DocumentImporter.MAX_CHARS * 2 -> toast(ImportError.PastedTextTooLong.text(this))
+            else -> importText(text.toString(), getString(R.string.import_title_clipboard))
         }
-        importText(text, getString(R.string.import_title_clipboard))
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()

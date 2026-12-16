@@ -46,7 +46,32 @@ class ScriptRepository(context: Context, private val settings: Settings) {
 
     /** Declared before init: a save failure there already posts a toast. */
     private val main = Handler(Looper.getMainLooper())
-    private val dir = File(context.filesDir, "scripts").apply { mkdirs() }
+    private val queue = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val dir = File(context.filesDir, "scripts")
+    private var index = emptyList<Meta>()
+    private var selected: String? = null
+    var ready by mutableStateOf(false)
+        private set
+
+    internal fun enqueue(action: () -> Unit) {
+        queue.execute {
+            try {
+                action()
+            } catch (e: Exception) {
+                DiagLog.e("Script operation failed", e)
+                warn(appContext.inAppLanguage().getString(R.string.library_save_failed, e.javaClass.simpleName))
+            }
+        }
+    }
+
+    fun whenReady(action: () -> Unit) {
+        if (ready) action() else enqueue { main.post(action) }
+    }
+
+    private fun publishIndex(value: List<Meta>) {
+        index = value
+        main.post { items = value }
+    }
     private val legacyFile = File(context.filesDir, "script.json")
 
     var items by mutableStateOf<List<Meta>>(emptyList())
@@ -64,18 +89,21 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         private set
 
     init {
-        migrateLegacy()
-        items = loadAllMeta()
-        if (items.isEmpty()) add(sample())
-        val last = settings.currentScriptId?.takeIf { id -> items.any { it.id == id } } ?: items.firstOrNull()?.id
-        if (last != null) select(last) else showUnsaved(sample())
-    }
-
-    /** Storage is full or broken: show the script from memory rather than crash on every start. */
-    private fun showUnsaved(doc: ScriptDocument) {
-        currentId = null
-        document = doc
-        relayout()
+        enqueue {
+            try {
+                dir.mkdirs()
+                migrateLegacy()
+                refresh()
+                val last = settings.currentScriptId?.takeIf { id -> index.any { it.id == id } }
+                    ?: index.firstOrNull()?.id
+                if (last == null) {
+                    val doc = sample()
+                    if (add(doc) == null) present(null, doc)
+                } else if (!select(last)) present(null, sample())
+            } finally {
+                main.post { ready = true }
+            }
+        }
     }
 
     private fun warn(message: String) {
@@ -91,27 +119,30 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         return true
     }
 
-    private fun present(id: String, doc: ScriptDocument) {
-        currentId = id
-        settings.currentScriptId = id
-        document = doc
-        relayout()
+    private fun present(id: String?, doc: ScriptDocument) {
+        val layout = ScriptLayout.build(doc, settings.phraseMode, settings.maxWords, settings.speechLangFor(doc))
+        selected = id
+        main.post {
+            currentId = id
+            if (id != null) settings.currentScriptId = id
+            document = doc
+            applyLayout(layout)
+        }
     }
 
     /** Adds a script and makes it current. @return its id, or null when it couldn't be saved (the user is told). */
     fun add(doc: ScriptDocument): String? {
         val id = newId()
         val meta = write(id, doc, createdAt = System.currentTimeMillis()) ?: return null
-        items = LibraryIndex.put(items, meta, Meta::id, Meta::updatedAt)
+        publishIndex(LibraryIndex.put(index, meta, Meta::id, Meta::updatedAt))
         present(id, doc)
         return id
     }
 
     /**
      * Writes several scripts (restoring a backup) without changing the current one. Safe off the main thread;
-     * call [refresh] on the main thread afterwards. Serializes restores so they can't both insert the same script.
+     * call [refresh] in the same queue task afterwards.
      */
-    @Synchronized
     internal fun writeAll(docs: List<ScriptDocument>): ScriptRestore.Result {
         val existing = dir.listFiles { f -> f.extension == "json" }.orEmpty()
             .asSequence().mapNotNull { read(it.nameWithoutExtension) }
@@ -124,12 +155,15 @@ class ScriptRepository(context: Context, private val settings: Settings) {
 
     /** Re-reads the library list (after [writeAll]). */
     fun refresh() {
-        items = loadAllMeta()
+        publishIndex(loadAllMeta())
     }
 
     /** A copy next to the original, for trying another version of the text. @return the copy's id. */
     fun duplicate(id: String, copyTitle: (String) -> String): String? {
-        val doc = documentOf(id) ?: return null
+        val doc = read(id) ?: run {
+            warn(appContext.inAppLanguage().getString(R.string.script_unreadable))
+            return null
+        }
         return add(doc.copy(title = copyTitle(doc.title)))
     }
 
@@ -140,24 +174,35 @@ class ScriptRepository(context: Context, private val settings: Settings) {
             return false
         }
         val meta = write(id, doc, created) ?: return false
-        items = LibraryIndex.put(items, meta, Meta::id, Meta::updatedAt)
-        if (id == currentId) present(id, doc)
+        publishIndex(LibraryIndex.put(index, meta, Meta::id, Meta::updatedAt))
+        if (id == selected) present(id, doc)
         return true
     }
 
-    fun delete(id: String) {
+    fun delete(id: String) = enqueue {
         AtomicFile(file(id)).delete()
-        items = LibraryIndex.remove(items, id, Meta::id)
-        if (items.isEmpty()) add(sample())
-        if (id == currentId) {
-            val next = items.firstOrNull()?.id
-            if (next == null || !select(next)) showUnsaved(sample())
+        check(!file(id).exists())
+        publishIndex(LibraryIndex.remove(index, id, Meta::id))
+        if (id == selected) {
+            val next = index.firstOrNull()?.id
+            if (next != null) {
+                if (!select(next)) present(null, sample())
+            } else {
+                val doc = sample()
+                if (add(doc) == null) present(null, doc)
+            }
         }
     }
 
+    internal fun idForTitle(title: String): String? = index.firstOrNull { it.title == title }?.id
+
     fun allDocuments(): List<ScriptDocument>? {
-        val titles = items.associate { it.id to it.title }
+        val titles = index.associate { it.id to it.title }
         val files = checkNotNull(dir.listFiles())
+        if (legacyFile.exists()) {
+            warn(appContext.inAppLanguage().getString(R.string.backup_incomplete, 1, legacyFile.name))
+            return null
+        }
         val ids = titles.keys + files.filter { it.extension == "json" || it.name.endsWith(".json.broken") }
             .map { it.nameWithoutExtension }
         return completeBackup(ids.toList(), ::read) { failed ->
@@ -169,11 +214,15 @@ class ScriptRepository(context: Context, private val settings: Settings) {
     private fun newId(): String = generateSequence { UUID.randomUUID().toString().substring(0, 8) }
         .first { !file(it).exists() && !File(dir, "$it.json.bak").exists() }
 
-    fun documentOf(id: String): ScriptDocument? = if (id == currentId) document else read(id)
+    fun documentOf(id: String): ScriptDocument? = document.takeIf { id == currentId }
 
     /** Rebuilds the layout of the current script after layout settings change and hands it to the engine. */
     fun relayout() {
-        model = ScriptLayout.build(document, settings.phraseMode, settings.maxWords, settings.speechLangFor(document))
+        applyLayout(ScriptLayout.build(document, settings.phraseMode, settings.maxWords, settings.speechLangFor(document)))
+    }
+
+    private fun applyLayout(layout: ScriptModel) {
+        model = layout
         App.instance.engine.setScript(model)
         layoutVersion++
     }
@@ -294,14 +343,13 @@ class ScriptRepository(context: Context, private val settings: Settings) {
     /** After the speech language setting changes: the current layout and every library word count follow it. */
     fun onSpeechLangChanged() {
         relayout()
-        items = loadAllMeta()
+        enqueue { refresh() }
     }
 
     /** One script's speech language (a SpeechLang code), or null to follow the default in Settings. */
-    fun setSpeechLang(id: String, code: String?) {
-        val doc = documentOf(id) ?: return
-        if (doc.speechLang == code) return
-        update(id, doc.copy(speechLang = code))
+    fun setSpeechLang(id: String, code: String?) = enqueue {
+        val doc = read(id) ?: return@enqueue
+        if (doc.speechLang != code) update(id, doc.copy(speechLang = code))
     }
 
     private fun migrateLegacy() {

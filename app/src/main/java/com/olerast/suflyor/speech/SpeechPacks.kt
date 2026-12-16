@@ -124,6 +124,7 @@ object SpeechPacks {
             // A plain match, not org.json: this check also runs in JVM tests, where Android's JSON classes are stubs.
             val lang = MANIFEST_LANG.find(File(fresh, MANIFEST).readText())?.groupValues?.get(1)
             check(lang == pack.lang.code) { "the pack's manifest is for $lang" }
+            check(CustomModels.inspect(fresh)?.kind == CustomModels.Kind.TRANSDUCER) { "Incomplete speech pack" }
             val target = File(root, pack.lang.code)
             val old = File(root, "${pack.lang.code}.old")
             old.deleteRecursively()
