@@ -21,12 +21,22 @@ object ObbModels {
         "tokens.txt" to "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb",
     )
 
+    private const val STAMP = ".from-obb"
+
     private fun valid(dir: File): Boolean = runCatching {
-        dir.list()?.toSet() == expected.keys && expected.all { (name, hash) ->
+        if (dir.list()?.toSet()?.minus(STAMP) != expected.keys) return false
+        val stamp = File(dir, STAMP)
+        val metadata = expected.entries.joinToString("\n") { (name, hash) ->
             val file = File(dir, name)
-            check(file.length() in 1..LIMIT)
+            val length = file.length()
+            check(file.isFile && length in 1..LIMIT)
+            "$name:$length:${file.lastModified()}:$hash"
+        }
+        // Only our private extraction directory can supply the stamp. Older stamps need one full check.
+        if (stamp.isFile && stamp.length() == metadata.length.toLong() && stamp.readText() == metadata) return true
+        val verified = expected.all { (name, hash) ->
             val digest = java.security.MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
+            File(dir, name).inputStream().use { input ->
                 val buf = ByteArray(65536)
                 while (true) {
                     val n = input.read(buf)
@@ -36,6 +46,8 @@ object ObbModels {
             }
             digest.digest().joinToString("") { "%02x".format(it) } == hash
         }
+        if (verified) stamp.writeText(metadata)
+        verified
     }.getOrDefault(false)
 
     /** The unpacked English model folder, or null when the store attachment is missing. */
