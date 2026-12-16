@@ -376,8 +376,13 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        if (screen is Screen.Script && screen.id != app.scripts.currentId) {
-            androidx.compose.runtime.LaunchedEffect(screen) { pop() }
+        val requiredId = when (screen) {
+            is Screen.Script -> screen.id
+            is Screen.Editor -> screen.id
+            else -> null
+        }
+        if (requiredId != null && requiredId != app.scripts.currentId) {
+            androidx.compose.runtime.LaunchedEffect(screen, work.saving) { pop() }
             return
         }
         BackHandler(enabled = backStack.size > 1 && screen !is Screen.Editor) { pop() }
