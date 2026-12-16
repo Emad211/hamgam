@@ -55,6 +55,7 @@ internal fun EditorScreen(
     /** The script's own speech language, so the count follows the same word rules as the saved script. */
     speechLang: String? = null,
     saving: Boolean = false,
+    wpm: Int = App.instance.settings.autoScrollWpm,
     onCancel: () -> Unit,
     onSave: (title: String, text: String) -> Unit,
 ) {
@@ -89,15 +90,14 @@ internal fun EditorScreen(
     val untitled = stringResource(R.string.common_untitled)
     // Live length of the take: counted like the saved script, off the main thread, after typing pauses.
     var words by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(text) {
+    if (!androidx.compose.ui.platform.LocalInspectionMode.current) LaunchedEffect(text) {
         delay(300)
         words = withContext(Dispatchers.Default) { countSpokenWords(text, speechLang) }
     }
-    val wpm = App.instance.settings.autoScrollWpm
 
     Column(Modifier.fillMaxSize().background(Palette.Bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         TopBar(stringResource(if (isNew) R.string.editor_title_new else R.string.editor_title_edit), onBack = requestCancel) {
-            TextButton(onClick = { if (canSave) onSave(title.ifBlank { untitled }, text) }) {
+            TextButton(enabled = canSave, onClick = { onSave(title.ifBlank { untitled }, text) }) {
                 Text(
                     stringResource(R.string.editor_action_done),
                     color = if (canSave) Palette.Accent else Palette.TextMuted,
@@ -105,8 +105,8 @@ internal fun EditorScreen(
                 )
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Box {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Box(contentAlignment = androidx.compose.ui.Alignment.CenterStart) {
                 if (title.isEmpty()) {
                     Text(
                         stringResource(R.string.editor_hint_title),
@@ -117,19 +117,18 @@ internal fun EditorScreen(
                 BasicTextField(
                     value = title,
                     readOnly = saving,
-                    onValueChange = { title = it; changed() },
-                    singleLine = true,
+                    onValueChange = { title = it.replace('\n', ' ').replace('\r', ' '); changed() },
                     textStyle = MaterialTheme.typography.headlineSmall.copy(color = Palette.Text),
                     cursorBrush = SolidColor(Palette.Accent),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
                 )
             }
-            HorizontalDivider(Modifier.padding(vertical = 14.dp), color = Palette.Outline)
+            HorizontalDivider(Modifier.padding(vertical = 16.dp), color = Palette.Outline)
             Box {
                 if (text.isEmpty()) {
                     Text(
                         stringResource(R.string.editor_hint_text),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 27.sp),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 32.sp),
                         color = Palette.TextMuted,
                     )
                 }
@@ -137,11 +136,17 @@ internal fun EditorScreen(
                     value = text,
                     readOnly = saving,
                     onValueChange = { text = it; changed() },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text, fontSize = 18.sp, lineHeight = 27.sp),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text, fontSize = 18.sp, lineHeight = 32.sp),
                     cursorBrush = SolidColor(Palette.Accent),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp),
                 )
             }
+            Text(
+                stringResource(R.string.editor_syntax_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Palette.TextMuted,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
         }
         if (words >= 0) {
             Text(
@@ -153,15 +158,9 @@ internal fun EditorScreen(
                 ),
                 style = MaterialTheme.typography.labelMedium,
                 color = Palette.TextSecondary,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
+                modifier = Modifier.fillMaxWidth().background(Palette.Surface).padding(horizontal = 20.dp, vertical = 12.dp),
             )
         }
-        Text(
-            stringResource(R.string.editor_syntax_help),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Palette.TextMuted,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-        )
     }
 }
 

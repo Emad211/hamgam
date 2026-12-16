@@ -39,6 +39,7 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         val format: String,
         val words: Int,
         val updatedAt: Long,
+        val language: SpeechLang,
     )
 
     /** Resources are looked up when needed, so the sample and fallback titles follow the current app language. */
@@ -259,7 +260,7 @@ class ScriptRepository(context: Context, private val settings: Settings) {
             DiagLog.e("Couldn't save script", it)
             val msg = appContext.getString(R.string.library_save_failed, it.message ?: it.javaClass.simpleName)
             main.post { Toast.makeText(appContext, msg, Toast.LENGTH_LONG).show() }
-        }.map { Meta(id, doc.title, formatCode(doc.format), words, updatedAt) }.getOrNull()
+        }.map { Meta(id, doc.title, formatCode(doc.format), words, updatedAt, lang) }.getOrNull()
     }
 
     /**
@@ -305,7 +306,8 @@ class ScriptRepository(context: Context, private val settings: Settings) {
             runCatching {
                 val o = JSONObject(readText(f))
                 val format = formatCode(o.optString("format"))
-                Meta(f.nameWithoutExtension, o.optString("title"), format, wordCount(f, o), o.optLong("updatedAt"))
+                val (words, language) = wordCount(f, o)
+                Meta(f.nameWithoutExtension, o.optString("title"), format, words, o.optLong("updatedAt"), language)
             }.onFailure {
                 // Only the class: an org.json message quotes the whole file, that is the script's text.
                 if (it is JSONException) {
@@ -324,12 +326,12 @@ class ScriptRepository(context: Context, private val settings: Settings) {
      * The saved word count, recounted when it was made with another speech language than the one that applies now
      * (files from 0.3 were always counted the Russian way). Only the count is rewritten, so the order stays.
      */
-    private fun wordCount(f: File, o: JSONObject): Int {
+    private fun wordCount(f: File, o: JSONObject): Pair<Int, SpeechLang> {
         val counted = SpeechLang.fromCode(o.optString(KEY_WORDS_LANG))
         val own = SpeechLang.fromCode(o.optString(KEY_SPEECH_LANG))
         val fixed = SpeechLang.fromCode(settings.speechLang)
         val detected = SpeechLang.fromCode(o.optString(KEY_DETECTED_LANG))
-        if (counted != null && counted == (own ?: fixed ?: detected)) return o.optInt("words")
+        if (counted != null && counted == (own ?: fixed ?: detected)) return o.optInt("words") to counted
         val doc = parse(o)
         val lang = settings.speechLangFor(doc)
         val words = ScriptLayout.build(doc, phraseMode = false, lang = lang).spokenWords
@@ -337,7 +339,7 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         o.put(KEY_WORDS_LANG, lang.code)
         o.put(KEY_DETECTED_LANG, SpeechLang.detect(doc).code)
         writeText(f, o.toString()).onFailure { DiagLog.e("Couldn't update the word count", it) }
-        return words
+        return words to lang
     }
 
     /** After the speech language setting changes: the current layout and every library word count follow it. */

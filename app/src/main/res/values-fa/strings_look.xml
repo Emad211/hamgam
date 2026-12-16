@@ -14,4 +14,5 @@
     <string name="library_first_hint">برای نوشتن، چسباندن یا وارد کردن فایل، «افزودن متن» را بزنید.</string>
     <string name="library_setup_optional">تنظیمات دوربین · اختیاری</string>
     <string name="overlay_move">برای جابه‌جایی متن بکشید</string>
+    <string name="intro_step_setup">%1$d از %2$d آماده است</string>
 </resources>

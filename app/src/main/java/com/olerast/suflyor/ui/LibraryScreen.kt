@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -59,19 +60,21 @@ fun LibraryScreen(
     onWrite: () -> Unit,
     onBackup: () -> Unit,
     onRestore: () -> Unit,
+    scripts: List<ScriptRepository.Meta> = App.instance.scripts.items,
+    currentId: String? = App.instance.scripts.currentId,
+    wpm: Int = App.instance.settings.autoScrollWpm,
 ) {
-    val app = App.instance
     var showAdd by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    val items = app.scripts.items.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+    val items = scripts.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
 
     Box(Modifier.fillMaxSize().background(Palette.Bg)) {
         LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding(),
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             contentPadding = PaddingValues(bottom = 120.dp),
         ) {
             item {
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.library_title),
                         style = MaterialTheme.typography.headlineMedium,
@@ -109,17 +112,14 @@ fun LibraryScreen(
                     }
                 }
             }
-            if (!readiness.overlayVoice) {
-                item { ReadinessBanner(readiness, onFixReadiness) }
-            }
-            item {
+            if (scripts.size > 1 || query.isNotEmpty()) item {
                 Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().height(48.dp)
-                        .clip(RoundedCornerShape(16.dp)).background(Palette.Surface).padding(horizontal = 14.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth().heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(16.dp)).background(Palette.Surface).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Ic(R.drawable.ic_search, null, tint = Palette.TextMuted, size = 20.dp)
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) {
                             Text(
@@ -134,35 +134,29 @@ fun LibraryScreen(
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = Palette.Text),
                             cursorBrush = SolidColor(Palette.Accent),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
                         )
                     }
                 }
             }
             items(items, key = { it.id }) { meta ->
-                ScriptCard(meta, current = meta.id == app.scripts.currentId, onClick = { onOpen(meta.id) })
+                ScriptCard(meta, current = meta.id == currentId, wpm = wpm, onClick = { onOpen(meta.id) })
             }
             if (items.isEmpty() && query.isBlank()) {
                 // No scripts at all: "Nothing found" would read like a failed search, so offer the first steps instead.
                 item {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Ic(R.drawable.ic_file, null, tint = Palette.Accent, size = 40.dp)
+                        Text(stringResource(R.string.library_empty), style = MaterialTheme.typography.titleLarge)
                         Text(
-                            stringResource(R.string.library_empty),
-                            color = Palette.TextMuted,
+                            stringResource(R.string.library_first_hint),
+                            color = Palette.TextSecondary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 6.dp),
-                        )
-                        SheetAction(
-                            R.drawable.ic_edit,
-                            stringResource(R.string.library_add_write),
-                            stringResource(R.string.library_add_write_hint),
-                            onClick = onWrite,
-                        )
-                        SheetAction(
-                            R.drawable.ic_file,
-                            stringResource(R.string.library_add_file),
-                            stringResource(R.string.library_add_file_formats),
-                            onClick = onPickFile,
                         )
                     }
                 }
@@ -176,13 +170,18 @@ fun LibraryScreen(
                     )
                 }
             }
+            if (!readiness.overlayVoice && query.isBlank()) {
+                item { ReadinessBanner(readiness, onFixReadiness) }
+            }
         }
 
-        Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).size(62.dp)
-                .clip(RoundedCornerShape(20.dp)).background(Palette.Accent).clickable { showAdd = true },
-            contentAlignment = Alignment.Center,
-        ) { Ic(R.drawable.ic_plus, stringResource(R.string.library_cd_add), tint = Palette.OnAccent, size = 30.dp) }
+        ActionButton(
+            stringResource(R.string.library_cd_add),
+            R.drawable.ic_plus,
+            modifier = Modifier.align(Alignment.BottomCenter).background(Palette.Bg).navigationBarsPadding().padding(16.dp),
+            primary = true,
+            onClick = { showAdd = true },
+        )
     }
 
     if (showAdd) {
@@ -192,7 +191,7 @@ fun LibraryScreen(
             containerColor = Palette.Surface,
             contentColor = Palette.Text,
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     stringResource(R.string.library_add_title),
                     style = MaterialTheme.typography.titleLarge,
@@ -236,21 +235,24 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun ScriptCard(meta: ScriptRepository.Meta, current: Boolean, onClick: () -> Unit) {
-    val wpm = App.instance.settings.autoScrollWpm
+private fun ScriptCard(meta: ScriptRepository.Meta, current: Boolean, wpm: Int, onClick: () -> Unit) {
     val secs = if (wpm > 0) (meta.words * 60 + wpm - 1) / wpm else 0
-    Card(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(), onClick = onClick) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (current) {
+                StatusDot(Palette.Accent)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(meta.title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "${formatLabel(meta.format)} · ${wordsLabel(meta.words)} · ≈${formatDuration(secs)}",
+                    "${speechLangDisplayName(meta.language)} · ${wordsLabel(meta.words)} · \u2066≈${formatDuration(secs)}\u2069 · ${formatLabel(meta.format)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
             }
-            if (current) StatusDot(Palette.Accent)
+            Ic(R.drawable.ic_chevron, null, tint = Palette.TextMuted, size = 20.dp)
         }
     }
 }
@@ -259,11 +261,11 @@ private fun ScriptCard(meta: ScriptRepository.Meta, current: Boolean, onClick: (
 private fun SheetAction(icon: Int, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.SurfaceHigh).clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Ic(icon, null, tint = Palette.Accent)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Palette.TextSecondary)
@@ -273,20 +275,16 @@ private fun SheetAction(icon: Int, title: String, subtitle: String, onClick: () 
 
 @Composable
 private fun ReadinessBanner(readiness: Readiness, onSetup: () -> Unit) {
-    Card(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(), onClick = onSetup) {
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onSetup)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Palette.AccentSoft), contentAlignment = Alignment.Center) {
                 Ic(R.drawable.ic_layers, null, tint = Palette.Accent, size = 22.dp)
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.library_setup_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.library_setup_optional), style = MaterialTheme.typography.labelMedium)
                 Text(
-                    stringResource(
-                        if (com.olerast.suflyor.BuildConfig.BUNDLED_MODELS) R.string.library_setup_progress else R.string.library_setup_progress_lite,
-                        readiness.doneCount,
-                        readiness.total,
-                    ),
+                    stringResource(R.string.intro_step_setup, readiness.doneCount, readiness.total),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Palette.TextSecondary,
                 )
