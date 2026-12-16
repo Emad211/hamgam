@@ -15,6 +15,9 @@ import android.provider.Settings
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.lifecycle.ViewModel
+import com.olerast.suflyor.data.PendingResults
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -60,6 +63,13 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val app get() = App.instance
+
+    class Work : ViewModel() {
+        internal val results = PendingResults<MainActivity.() -> Unit>()
+        internal var inboxBusy = false
+        internal var saving = false
+    }
+    private val work by viewModels<Work>()
 
     private sealed interface Screen {
         data object Library : Screen
@@ -122,6 +132,12 @@ class MainActivity : ComponentActivity() {
                 backStack.addAll(restored)
             }
         }
+        backStack.filterIsInstance<Screen.Script>().lastOrNull()?.let {
+            if (it.id != app.scripts.currentId && !app.scripts.select(it.id)) {
+                backStack.clear()
+                backStack.add(Screen.Library)
+            }
+        }
         readiness = checkReadiness()
         setContent { SuflyorTheme { Root() } }
         if (savedInstanceState == null) {
@@ -171,6 +187,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         readiness = checkReadiness()
         PrompterAccessibilityService.stateListeners += a11yListener
+        work.results.attach { it(this) }
         importStudioInbox()
     }
 
@@ -181,6 +198,8 @@ class MainActivity : ComponentActivity() {
      * ends up open. Imported files move to inbox/done.
      */
     private fun importStudioInbox() {
+        val state = work
+        if (state.inboxBusy) return
         val inbox = File(getExternalFilesDir(null) ?: return, "inbox")
         if (!inbox.isDirectory) {
             inbox.mkdirs()
@@ -190,35 +209,40 @@ class MainActivity : ComponentActivity() {
             .orEmpty().sortedBy { it.lastModified() }
         if (files.isEmpty()) return
         val done = File(inbox, "done").apply { mkdirs() }
+        state.inboxBusy = true
         Thread {
             val docs = files.mapNotNull { f ->
                 runCatching {
-                    DocumentImporter.checkSize(
+                    if (f.length() > DocumentImporter.MAX_BYTES) throw ImportException(ImportError.FileTooBig(DocumentImporter.MAX_MB))
+                    f to DocumentImporter.checkSize(
                         DocumentImporter.import(f.readBytes(), f.name, null, f.nameWithoutExtension) { b, t -> PdfTextExtractor.extract(this, b, t) },
                     )
-                }.onFailure { DiagLog.e("Studio inbox: couldn't import ${f.name}", it) }
-                    .also { f.renameTo(File(done, f.name)) }
-                    .getOrNull()
+                }.onFailure { DiagLog.e("Studio inbox: couldn't import ${f.name}", it) }.getOrNull()
             }
             runOnUiThread {
-                var lastId: String? = null
-                for (doc in docs) {
-                    val existing = app.scripts.items.firstOrNull { it.title == doc.title }
-                    lastId = if (existing != null) {
-                        app.scripts.update(existing.id, doc)
-                        existing.id
-                    } else {
-                        app.scripts.add(doc)
+                state.results.send {
+                    state.inboxBusy = false
+                    var lastId: String? = null
+                    var saved = 0
+                    for ((file, doc) in docs) {
+                        val existing = app.scripts.items.firstOrNull { it.title == doc.title }
+                        val id = if (existing == null) app.scripts.add(doc)
+                            else existing.id.takeIf { app.scripts.update(it, doc) }
+                        if (id == null) continue
+                        lastId = id
+                        saved++
+                        if (!file.renameTo(File(done, file.name))) toast(getString(R.string.import_error_generic))
                     }
+                    lastId?.let(::openScript)
+                    if (saved > 0) toast(getString(R.string.studio_imported, saved))
+                    if (docs.size < files.size) toast(getString(R.string.import_error_generic))
                 }
-                lastId?.let(::openScript)
-                if (docs.isNotEmpty()) toast(getString(R.string.studio_imported, docs.size))
-                DiagLog.i("Studio inbox: ${docs.size} of ${files.size} files imported")
             }
         }.start()
     }
 
     override fun onPause() {
+        work.results.detach()
         super.onPause()
         PrompterAccessibilityService.stateListeners -= a11yListener
     }
@@ -295,7 +319,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openScript(id: String) {
-        app.scripts.select(id)
+        if (app.scripts.currentId != id && !app.scripts.select(id)) return
         backStack.clear()
         backStack.add(Screen.Library)
         backStack.add(Screen.Script(id))
@@ -305,14 +329,17 @@ class MainActivity : ComponentActivity() {
     private fun Root() {
         val r = readiness ?: Readiness.check(this)
         val screen = backStack.last()
+        if (screen is Screen.Script && screen.id != app.scripts.currentId) {
+            androidx.compose.runtime.LaunchedEffect(screen) { pop() }
+            return
+        }
         BackHandler(enabled = backStack.size > 1) { pop() }
         key(screen) {
             when (screen) {
                 Screen.Library -> LibraryScreen(
                     readiness = r,
                     onOpen = { id ->
-                        app.scripts.select(id)
-                        push(Screen.Script(id))
+                        if (app.scripts.select(id)) push(Screen.Script(id))
                     },
                     onSettings = { push(Screen.Settings()) },
                     onFixReadiness = { push(Screen.Settings(SettingsPage.READINESS)) },
@@ -429,8 +456,7 @@ class MainActivity : ComponentActivity() {
         if (id == null) {
             app.scripts.add(doc)?.let(::openScript)
         } else {
-            app.scripts.update(id, doc)
-            pop()
+            if (app.scripts.update(id, doc)) pop()
         }
     }
 
@@ -459,7 +485,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        }.onFailure { DiagLog.e("Couldn't accept data from another app", it) }
+        }.onFailure {
+            DiagLog.e("Couldn't accept data from another app", it)
+            toast(getString(R.string.import_error_generic))
+        }
     }
 
     private fun importText(text: String, title: String) {
@@ -492,10 +521,11 @@ class MainActivity : ComponentActivity() {
 
     /** Parsing can take a moment on a long text: never on the main thread. */
     private fun importInBackground(parse: () -> Imported) {
+        val state = work
         Thread {
             val result = runCatching(parse)
-            runOnUiThread {
-                result.onSuccess(::onImported).onFailure {
+            runOnUiThread { state.results.send {
+                result.onSuccess(this::onImported).onFailure {
                     if (it is ImportException) {
                         DiagLog.e("Import failed: ${it.error}")
                         toast(it.error.text(this))
@@ -508,7 +538,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
-            }
+            } }
         }.start()
     }
 
@@ -622,10 +652,10 @@ class MainActivity : ComponentActivity() {
     private fun archiveName() = "suflyor-scripts-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".zip"
 
     private fun writeArchive(uri: Uri) {
-        // Read on the main thread, where scripts are saved: a save in the middle of the read can't be lost.
-        val scripts = app.scripts.allDocuments().map { ScriptArchive.Entry(it.title, it.toEditableText(), it.speechLang) }
         Thread {
             val result = runCatching {
+                val docs = app.scripts.allDocuments() ?: return@Thread
+                val scripts = docs.map { ScriptArchive.Entry(it.title, it.toEditableText(), it.speechLang) }
                 // "wt": some providers don't truncate on "w", and an older, longer zip would leave a broken tail.
                 contentResolver.openOutputStream(uri, "wt")?.use { ScriptArchive.write(scripts, it) } ?: error("no output stream")
                 scripts.size

@@ -24,6 +24,7 @@ import com.olerast.suflyor.session.SessionService
 enum class StartProblem(@StringRes val message: Int) {
     NO_HOST(R.string.start_problem_no_host),
     WINDOW_FAILED(R.string.start_problem_window_failed),
+    SERVICE_FAILED(R.string.service_start_failed),
 }
 
 /** Starts and stops the "over other apps" session: foreground service + engine + floating window. */
@@ -73,7 +74,13 @@ object OverlayHost {
             stopSession(context)
             return StartProblem.WINDOW_FAILED
         }
-        context.startForegroundService(Intent(context, SessionService::class.java))
+        try {
+            checkNotNull(context.startForegroundService(Intent(context, SessionService::class.java)))
+        } catch (e: Exception) {
+            DiagLog.e("Session service start failed", e)
+            stopSession(context)
+            return StartProblem.SERVICE_FAILED
+        }
         watchScreen(appContext)
         PrompterAccessibilityService.instance?.onSessionChanged(true)
         PrompterTileService.requestUpdate(appContext)

@@ -78,8 +78,20 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         relayout()
     }
 
-    fun select(id: String) {
-        val doc = read(id) ?: return
+    private fun warn(message: String) {
+        main.post { Toast.makeText(appContext.inAppLanguage(), message, Toast.LENGTH_LONG).show() }
+    }
+
+    fun select(id: String): Boolean {
+        val doc = read(id) ?: run {
+            warn(appContext.inAppLanguage().getString(R.string.script_unreadable))
+            return false
+        }
+        present(id, doc)
+        return true
+    }
+
+    private fun present(id: String, doc: ScriptDocument) {
         currentId = id
         settings.currentScriptId = id
         document = doc
@@ -91,7 +103,7 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         val id = newId()
         val meta = write(id, doc, createdAt = System.currentTimeMillis()) ?: return null
         items = LibraryIndex.put(items, meta, Meta::id, Meta::updatedAt)
-        select(id)
+        present(id, doc)
         return id
     }
 
@@ -121,13 +133,16 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         return add(doc.copy(title = copyTitle(doc.title)))
     }
 
-    fun update(id: String, doc: ScriptDocument) {
-        val created = runCatching { JSONObject(readText(file(id))).optLong("createdAt") }.getOrDefault(System.currentTimeMillis())
-        write(id, doc, created)?.let { items = LibraryIndex.put(items, it, Meta::id, Meta::updatedAt) }
-        if (id == currentId) {
-            document = doc
-            relayout()
+    fun update(id: String, doc: ScriptDocument): Boolean {
+        val created = runCatching { JSONObject(readText(file(id))).optLong("createdAt") }.getOrNull()
+        if (created == null) {
+            warn(appContext.inAppLanguage().getString(R.string.script_unreadable))
+            return false
         }
+        val meta = write(id, doc, created) ?: return false
+        items = LibraryIndex.put(items, meta, Meta::id, Meta::updatedAt)
+        if (id == currentId) present(id, doc)
+        return true
     }
 
     fun delete(id: String) {
@@ -136,14 +151,23 @@ class ScriptRepository(context: Context, private val settings: Settings) {
         if (items.isEmpty()) add(sample())
         if (id == currentId) {
             val next = items.firstOrNull()?.id
-            if (next != null) select(next) else showUnsaved(sample())
+            if (next == null || !select(next)) showUnsaved(sample())
         }
     }
 
-    /** Every script, newest first: what a backup archive holds. Call on the main thread (saves happen there too). */
-    fun allDocuments(): List<ScriptDocument> = items.mapNotNull { meta -> documentOf(meta.id) }
+    fun allDocuments(): List<ScriptDocument>? {
+        val titles = items.associate { it.id to it.title }
+        val files = checkNotNull(dir.listFiles())
+        val ids = titles.keys + files.filter { it.extension == "json" || it.name.endsWith(".json.broken") }
+            .map { it.nameWithoutExtension }
+        return completeBackup(ids.toList(), ::read) { failed ->
+            val names = failed.joinToString { titles[it] ?: it }
+            warn(appContext.inAppLanguage().getString(R.string.backup_incomplete, failed.size, names))
+        }
+    }
 
-    private fun newId() = UUID.randomUUID().toString().substring(0, 8)
+    private fun newId(): String = generateSequence { UUID.randomUUID().toString().substring(0, 8) }
+        .first { !file(it).exists() && !File(dir, "$it.json.bak").exists() }
 
     fun documentOf(id: String): ScriptDocument? = if (id == currentId) document else read(id)
 
@@ -194,18 +218,10 @@ class ScriptRepository(context: Context, private val settings: Settings) {
      * AtomicFile also restores its backup if an earlier write was cut short.
      */
     private fun writeText(f: File, text: String): Result<Unit> = runCatching {
-        val atomic = AtomicFile(f)
-        val out = atomic.startWrite()
-        try {
-            out.write(text.toByteArray())
-            atomic.finishWrite(out)
-        } catch (e: Exception) {
-            atomic.failWrite(out)
-            throw e
-        }
+        replaceScript(f) { it.write(text.toByteArray()) }
     }
 
-    private fun readText(f: File): String = String(AtomicFile(f).readFully())
+    private fun readText(f: File): String = String(AtomicFile(f).readFully(), Charsets.UTF_8)
 
     private fun read(id: String): ScriptDocument? = runCatching { parse(JSONObject(readText(file(id)))) }.getOrNull()
 
@@ -244,9 +260,9 @@ class ScriptRepository(context: Context, private val settings: Settings) {
             }.onFailure {
                 // Only the class: an org.json message quotes the whole file, that is the script's text.
                 if (it is JSONException) {
-                    // Broken JSON: kept for recovery by hand, out of the list so it isn't read on every start.
-                    DiagLog.e("Unreadable script file ${f.name} (${it.javaClass.simpleName}), set aside as .broken")
-                    runCatching { f.renameTo(File(f.parentFile, f.name + ".broken")) }
+                    // Leave broken JSON available for recovery.
+                    DiagLog.e("Unreadable script file ${f.name} (${it.javaClass.simpleName})")
+                    // Keep the original in place so a backup cannot silently omit it.
                 } else {
                     // Out of memory, a read error: the file may be fine, so it stays and is tried again next time.
                     DiagLog.e("Couldn't read script file ${f.name} (${it.javaClass.simpleName})")
@@ -290,13 +306,16 @@ class ScriptRepository(context: Context, private val settings: Settings) {
 
     private fun migrateLegacy() {
         if (!legacyFile.exists()) return
-        runCatching {
-            val doc = parse(JSONObject(legacyFile.readText()))
-            if (!doc.isEmpty && doc.title != LEGACY_SAMPLE_TITLE) {
-                write(UUID.randomUUID().toString().substring(0, 8), doc, System.currentTimeMillis())
-            }
+        val doc = runCatching { parse(JSONObject(legacyFile.readText())) }.getOrNull()
+        if (doc == null || doc.isEmpty) {
+            warn(appContext.inAppLanguage().getString(R.string.script_unreadable))
+            return
         }
-        legacyFile.delete()
+        val id = newId()
+        if (write(id, doc, System.currentTimeMillis()) == null) return
+        if (read(id)?.paragraphs != doc.paragraphs || !legacyFile.delete()) {
+            warn(appContext.inAppLanguage().getString(R.string.script_unreadable))
+        }
     }
 
     /** Created in the UI language of the moment and saved like any script: it doesn't change with the language later. */

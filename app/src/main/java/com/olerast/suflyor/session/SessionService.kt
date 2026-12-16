@@ -27,6 +27,27 @@ class SessionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        try {
+            promote()
+        } catch (e: Exception) {
+            DiagLog.e("Session service promotion failed", e)
+            if (OverlayHost.active) {
+                OverlayHost.stopSession(this)
+                android.widget.Toast.makeText(this, inAppLanguage().getString(R.string.service_start_failed),
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (!OverlayHost.active) {
+            foreground = false
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun promote() {
         val nm = getSystemService(NotificationManager::class.java)
         val strings = inAppLanguage()
         // Re-created on every start with the same id: this also renames the channel after a language change.
@@ -47,30 +68,17 @@ class SessionService : Service() {
             .addAction(Notification.Action.Builder(null, strings.getString(R.string.notification_action_stop), stop).build())
             .setOngoing(true)
             .build()
-        try {
-            if (Build.VERSION.SDK_INT >= 30) {
+        if (Build.VERSION.SDK_INT >= 30) {
                 startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else {
                 startForeground(ID, notification)
             }
-            foreground = true
-        } catch (e: Exception) {
-            DiagLog.e("Couldn't start the microphone foreground service", e)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        // The session ended before this start command arrived (OverlayHost does not stop a service that hasn't
-        // called startForeground yet): leave now that it is allowed.
-        if (!OverlayHost.active) {
-            foreground = false
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-        }
-        return START_NOT_STICKY
+        foreground = true
     }
 
     override fun onDestroy() {
         foreground = false
+        if (OverlayHost.active) OverlayHost.stopSession(this)
         super.onDestroy()
     }
 

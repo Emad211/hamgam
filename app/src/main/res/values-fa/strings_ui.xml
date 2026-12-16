@@ -237,4 +237,7 @@
     <string name="settings_packs_hint_lite">این نسخه‌ی سبک مدل گفتار داخلی ندارد. بسته‌ی زبانی که به آن می‌خوانید را یک بار دانلود کنید: مرورگر آن را ذخیره می‌کند، بعد روی «نصب بسته‌ی دانلودشده» بزنید و فایل را انتخاب کنید، یا از بخش دانلودها با همگام بازش کنید. خود همگام به اینترنت دسترسی ندارد.</string>
     <string name="settings_ready_pack_hint">نسخه‌ی سبک به بسته‌ی گفتار زبان شما نیاز دارد</string>
     <string name="library_setup_progress_lite" tools:ignore="PluralsCandidate">%1$d از %2$d انجام شده: به میکروفون، سرویس همگام و یک بسته‌ی گفتار نیاز است</string>
+    <string name="script_unreadable">متن خوانده نشد. فایل اصلی حفظ شد.</string>
+    <string name="backup_incomplete">پشتیبان ذخیره نشد. %1$d متن خوانده نشدند: %2$s</string>
+    <string name="service_start_failed">اندروید اجازهٔ شروع سرویس همگام را نداد. مجوز میکروفن و محدودیت‌های اجرای پس‌زمینه را بررسی کنید.</string>
 </resources>
