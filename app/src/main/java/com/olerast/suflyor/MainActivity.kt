@@ -44,6 +44,7 @@ import com.olerast.suflyor.overlay.OverlayHost
 import com.olerast.suflyor.overlay.PrompterAccessibilityService
 import com.olerast.suflyor.session.SessionEngine
 import com.olerast.suflyor.ui.EditorScreen
+import com.olerast.suflyor.ui.IntroScreen
 import com.olerast.suflyor.ui.JournalScreen
 import com.olerast.suflyor.ui.KeyLearning
 import com.olerast.suflyor.ui.LibraryScreen
@@ -360,6 +361,21 @@ class MainActivity : ComponentActivity() {
         if (!app.scripts.ready) return
         val r = readiness ?: Readiness.check(this)
         val screen = backStack.last()
+        if (screen == Screen.Library && app.settings.introPending.value &&
+            intent.action == Intent.ACTION_MAIN && !screenshotReady
+        ) {
+            IntroScreen(
+                readiness = r,
+                onMic = {
+                    val mic = Manifest.permission.RECORD_AUDIO
+                    micRationaleBefore = shouldShowRequestPermissionRationale(mic)
+                    permissions.launch(arrayOf(mic))
+                },
+                onAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                onFinish = app.settings::finishIntro,
+            )
+            return
+        }
         if (screen is Screen.Script && screen.id != app.scripts.currentId) {
             androidx.compose.runtime.LaunchedEffect(screen) { pop() }
             return

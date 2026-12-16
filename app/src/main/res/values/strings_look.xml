@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_step">Step %1$d of 3</string>
+    <string name="intro_title">Keep your eyes on the lens</string>
+    <string name="intro_body">Read a script aloud and Hamgam follows your voice. Try the sample first, then add your own script.</string>
+    <string name="intro_mic_title">Follow my voice</string>
+    <string name="intro_mic_body">Hamgam uses the microphone to find your place as you read. Speech stays on your device. Without access you can still scroll at a steady speed.</string>
+    <string name="intro_camera_title">Read over the camera</string>
+    <string name="intro_camera_body">To keep following your voice while the camera records, turn on Hamgam in Accessibility. This is optional. You can set it up later in Settings.</string>
+    <string name="intro_next">Continue</string>
+    <string name="intro_mic_action">Allow microphone</string>
+    <string name="intro_later">Maybe later</string>
+    <string name="intro_library">Go to scripts</string>
+    <string name="intro_accessibility">Open Accessibility settings</string>
+    <string name="library_first_hint">Add a script to write, paste or import your text.</string>
+    <string name="library_setup_optional">Camera setup · optional</string>
+    <string name="overlay_move">Drag to move the script</string>
+</resources>

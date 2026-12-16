@@ -156,6 +156,16 @@ class Settings(context: Context) {
         get() = prefs.getInt("fullScreenPadEndDp", 16)
         set(v) = prefs.edit { putInt("fullScreenPadEndDp", v) }
 
+    // Decide before the repository creates the sample, so existing libraries skip onboarding.
+    val introPending = androidx.compose.runtime.mutableStateOf(
+        prefs.getBoolean("introPending", !prefs.contains("currentScriptId")),
+    )
+
+    fun finishIntro() {
+        introPending.value = false
+        prefs.edit { putBoolean("introPending", false) }
+    }
+
     var currentScriptId: String?
         get() = prefs.getString("currentScriptId", null)
         set(v) = prefs.edit { putString("currentScriptId", v) }

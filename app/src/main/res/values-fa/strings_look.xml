@@ -1,0 +1,17 @@
+<resources>
+    <string name="intro_step">گام %1$d از ۳</string>
+    <string name="intro_title">رو به دوربین بخوانید</string>
+    <string name="intro_body">متن را بلند بخوانید تا همگام با صدای شما جلو برود. برای شروع، متن نمونه را امتحان کنید.</string>
+    <string name="intro_mic_title">هماهنگ با صدای شما</string>
+    <string name="intro_mic_body">همگام با میکروفون تشخیص می‌دهد کجای متن هستید. صدا روی همین دستگاه پردازش می‌شود. بدون میکروفون هم می‌توانید با سرعت ثابت تمرین کنید.</string>
+    <string name="intro_camera_title">متن روی دوربین</string>
+    <string name="intro_camera_body">برای اینکه هنگام ضبط هم متن روی دوربین با صدای شما جلو برود، همگام را در «دسترس‌پذیری» فعال کنید. این کار اختیاری است و بعداً هم از تنظیمات همگام می‌توانید انجامش دهید.</string>
+    <string name="intro_next">ادامه</string>
+    <string name="intro_mic_action">اجازهٔ دسترسی به میکروفون</string>
+    <string name="intro_later">فعلاً نه</string>
+    <string name="intro_library">رفتن به متن‌ها</string>
+    <string name="intro_accessibility">باز کردن تنظیمات دسترس‌پذیری</string>
+    <string name="library_first_hint">برای نوشتن، چسباندن یا وارد کردن فایل، «افزودن متن» را بزنید.</string>
+    <string name="library_setup_optional">تنظیمات دوربین · اختیاری</string>
+    <string name="overlay_move">برای جابه‌جایی متن بکشید</string>
+</resources>
