@@ -247,7 +247,7 @@ fun Prompter(
     sidePadEndDp: Int = 16,
     onWordTap: (Int) -> Unit,
 ) {
-    val highlight = App.instance.settings.wordHighlight
+    val highlight = !androidx.compose.ui.platform.LocalInspectionMode.current && App.instance.settings.wordHighlight
     AndroidView(
         factory = { ctx ->
             PrompterView(ctx).apply {

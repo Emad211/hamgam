@@ -128,7 +128,17 @@ kotlin {
     }
 }
 
+// Preview tooling is optional for builds from the offline speech-model cache.
+val includePreviews = !gradle.startParameter.isOffline || providers.gradleProperty("hamgamPreviews").isPresent
+if (includePreviews) {
+    android.sourceSets.getByName("debug").java.srcDir("src/preview/java")
+}
+
 dependencies {
+    if (includePreviews) {
+        debugImplementation("androidx.compose.ui:ui-tooling-preview")
+        debugImplementation("androidx.compose.ui:ui-tooling")
+    }
     // sherpa-onnx v1.13.8 (Apache-2.0), downloaded by fetchSpeechAssets.
     implementation(files("libs/sherpa-onnx-1.13.8.aar"))
 
