@@ -17,7 +17,7 @@ import com.olerast.suflyor.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Dark, high-contrast palette with one amber accent — the colour of a camera's recording lamp. */
+/** Dark, high-contrast palette with a teal accent. */
 object Palette {
     val Bg = Color(0xFF0E0E11)
     val Surface = Color(0xFF17171B)
@@ -25,7 +25,7 @@ object Palette {
     val Outline = Color(0xFF2A2A31)
     val Text = Color(0xFFF2F2F4)
     val TextSecondary = Color(0xFFA1A1AA)
-    val TextMuted = Color(0xFF6E6E77)
+    val TextMuted = Color(0xFF92929C)
     val Accent = Color(0xFF34D6C3)
     val OnAccent = Color(0xFF002420)
     val AccentSoft = Color(0xFF0B3632)

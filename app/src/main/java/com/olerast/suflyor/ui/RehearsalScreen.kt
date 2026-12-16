@@ -130,7 +130,7 @@ fun RehearsalScreen(onBack: () -> Unit) {
                     R.drawable.ic_fullscreen_exit,
                     stringResource(R.string.rehearsal_show_controls),
                     { setHidden(false) },
-                    size = 40.dp,
+                    size = 48.dp,
                     bg = Palette.SurfaceHigh.copy(alpha = 0.6f),
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                 )

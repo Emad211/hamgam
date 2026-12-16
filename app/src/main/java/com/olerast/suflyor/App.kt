@@ -209,7 +209,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit { putBoolean("fullScreenControlsHidden", v) }
 
     var fullScreenFontSp: Int
-        get() = prefs.getInt("fullScreenFontSp", 30)
+        get() = prefs.getInt("fullScreenFontSp", 34)
         set(v) = prefs.edit { putInt("fullScreenFontSp", v) }
 
     // Keep the original keys so saved full-screen choices carry over to both prompters.
