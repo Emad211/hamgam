@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
@@ -27,6 +26,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
@@ -80,7 +80,8 @@ class OverlayController(private val context: Context, private val windowType: In
     private lateinit var statusText: TextView
     private lateinit var level: LevelBar
     private lateinit var diag: TextView
-    private lateinit var grabber: FrameLayout
+    private lateinit var grabber: LinearLayout
+    private lateinit var grip: View
     private lateinit var pauseBtn: ImageView
     private lateinit var modeBtn: ImageView
 
@@ -138,7 +139,7 @@ class OverlayController(private val context: Context, private val windowType: In
         countdown = TextView(context).apply {
             setTextColor(PrompterView.ACCENT)
             textSize = 64f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = resources.getFont(R.font.vazirmatn_bold)
             gravity = Gravity.CENTER
             visibility = View.GONE
         }
@@ -149,34 +150,19 @@ class OverlayController(private val context: Context, private val windowType: In
 
         statusDot = View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL } }
         statusText = TextView(context).apply {
-            setTextColor(Color.argb(200, 255, 255, 255))
-            textSize = 11f
-            maxLines = 1
-            // Shares the row with eight buttons: on narrow phones only ~40dp are left for it.
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(6), 0, dp(4), 0)
+            typeface = resources.getFont(R.font.vazirmatn_medium)
+            textSize = 14f
+            setPadding(dp(8), 0, dp(4), 0)
         }
         level = LevelBar(context)
         pauseBtn = icon(R.drawable.ic_pause, R.string.common_cd_pause) { app.engine.togglePause() }
         modeBtn = icon(R.drawable.ic_mic, R.string.common_cd_scroll_mode) {
             app.engine.setScroll(app.engine.state.scroll.next())
         }
-        val status = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)))
-                addView(statusText)
-            })
-            addView(level, LinearLayout.LayoutParams(dp(56), dp(3)).apply { topMargin = dp(4) })
-        }
         controls = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), 0, dp(6), 0)
-            addView(status, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            setPadding(dp(4), 0, dp(4), 0)
             addView(icon(R.drawable.ic_up, R.string.common_cd_line_back) { app.engine.stepLine(-1) })
             addView(pauseBtn)
             addView(icon(R.drawable.ic_down, R.string.common_cd_line_forward) { app.engine.stepLine(1) })
@@ -185,7 +171,17 @@ class OverlayController(private val context: Context, private val windowType: In
             addView(icon(R.drawable.ic_lock, R.string.overlay_cd_lock) { setLocked(true) })
             addView(icon(R.drawable.ic_close, R.string.overlay_cd_close) { OverlayHost.stopSession(context) })
         }
-        tuneRow = buildTuneRow()
+        tuneRow = object : ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val limit = resources.displayMetrics.heightPixels / 3
+                val available = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) limit
+                    else minOf(limit, MeasureSpec.getSize(heightMeasureSpec))
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            addView(buildTuneRow())
+            visibility = View.GONE
+        }
         diag = TextView(context).apply {
             setTextColor(Color.argb(190, 170, 240, 190))
             textSize = 10f
@@ -193,13 +189,25 @@ class OverlayController(private val context: Context, private val windowType: In
             setPadding(dp(16), 0, dp(12), dp(2))
             visibility = if (app.settings.showDiagnostics) View.VISIBLE else View.GONE
         }
-        grabber = FrameLayout(context).apply {
-            addView(View(context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(2).toFloat()
-                    setColor(Color.argb(110, 255, 255, 255))
-                }
-            }, FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER))
+        grip = View(context).apply {
+            contentDescription = strings.getString(R.string.overlay_move)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4).toFloat()
+                setColor(Color.argb(168, 255, 255, 255))
+            }
+        }
+        // Keep the status and drag area independent of the transport buttons on narrow screens.
+        grabber = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(40)
+            setPadding(dp(16), 0, dp(16), dp(4))
+            addView(statusDot, LinearLayout.LayoutParams(dp(8), dp(8)))
+            addView(statusText, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(grip, LinearLayout.LayoutParams(dp(56), dp(4)))
+            addView(FrameLayout(context).apply {
+                addView(level, FrameLayout.LayoutParams(dp(56), dp(4), Gravity.END or Gravity.CENTER_VERTICAL))
+            }, LinearLayout.LayoutParams(0, dp(16), 1f))
         }
 
         background = GradientDrawable().apply { setColor(Color.argb(app.settings.overlayAlpha * 255 / 100, 8, 8, 10)) }
@@ -208,10 +216,10 @@ class OverlayController(private val context: Context, private val windowType: In
             this.background = this@OverlayController.background
             addView(topSpacer, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0))
             addView(textBox, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, prompterHeight()))
-            addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
+            addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
             addView(tuneRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(diag, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(grabber, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(18)))
+            addView(grabber, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val root = RotatedFrame(context).apply {
             addView(panel, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -343,7 +351,7 @@ class OverlayController(private val context: Context, private val windowType: In
         val bounds = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds else null
         val screenW = bounds?.width() ?: context.resources.displayMetrics.widthPixels
         val screenH = bounds?.height() ?: context.resources.displayMetrics.heightPixels
-        val r = dp(22).toFloat()
+        val r = dp(20).toFloat()
         val textBox = prompter.parent as View
         val portrait = placement == Placement.PORTRAIT
         val basePadStart = dp(app.settings.overlayPadStartDp)
@@ -367,7 +375,7 @@ class OverlayController(private val context: Context, private val windowType: In
                 weight = 1f
             }
         }
-        grabber.visibility = if (portrait && !locked) View.VISIBLE else View.GONE
+        grip.visibility = if (portrait) View.VISIBLE else View.GONE
         linesGroup?.visibility = if (portrait) View.VISIBLE else View.GONE
         widthGroup?.visibility = if (portrait) View.GONE else View.VISIBLE
         val sideFraction = app.settings.overlaySideWidthPct.coerceIn(MIN_SIDE_WIDTH_PCT, MAX_SIDE_WIDTH_PCT) / 100f
@@ -448,7 +456,7 @@ class OverlayController(private val context: Context, private val windowType: In
         locked = value
         controls.visibility = if (value) View.GONE else View.VISIBLE
         if (value) tuneRow.visibility = View.GONE
-        grabber.visibility = if (!value && placement == Placement.PORTRAIT) View.VISIBLE else View.GONE
+        grabber.visibility = if (!value) View.VISIBLE else View.GONE
         params.flags = if (value) {
             params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         } else {
@@ -463,7 +471,7 @@ class OverlayController(private val context: Context, private val windowType: In
 
     private fun showBubble() {
         if (bubble != null) return
-        val size = dp(44)
+        val size = dp(48)
         val view = FrameLayout(context).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -545,22 +553,25 @@ class OverlayController(private val context: Context, private val windowType: In
         pauseBtn.setImageResource(if (s.paused) R.drawable.ic_play else R.drawable.ic_pause)
         pauseBtn.contentDescription = strings.getString(if (s.paused) R.string.common_cd_resume else R.string.common_cd_pause)
         modeBtn.setImageResource(s.scroll.icon)
-        val red = Color.rgb(255, 80, 80)
+        val red = Color.rgb(255, 146, 146)
         val (color, label) = when {
-            s.starting || s.loadingModel -> Color.GRAY to R.string.overlay_status_starting
-            s.mode == SessionEngine.Mode.IDLE -> Color.GRAY to R.string.overlay_status_stopped
+            s.starting || s.loadingModel -> Color.LTGRAY to R.string.overlay_status_starting
+            s.mode == SessionEngine.Mode.IDLE -> Color.LTGRAY to R.string.overlay_status_stopped
             // A failed model or microphone must not look like "listening" while the text stands still.
             s.error != null -> red to R.string.overlay_status_error
-            s.paused -> PrompterView.ACCENT to R.string.overlay_status_paused
+            s.paused -> Color.WHITE to R.string.overlay_status_paused
             s.scroll == SessionEngine.Scroll.AUTO -> PrompterView.ACCENT to R.string.overlay_status_auto
             // Sound mode depends on hearing too: a silenced microphone must show before "by sound".
             s.silencedBySystem == true -> red to R.string.overlay_status_mic_busy
             s.autoFallback -> red to R.string.overlay_status_cant_hear
             s.scroll == SessionEngine.Scroll.SOUND -> PrompterView.ACCENT to R.string.overlay_status_sound
-            else -> Color.rgb(70, 215, 120) to R.string.overlay_status_listening
+            else -> PrompterView.ACCENT to R.string.overlay_status_listening
         }
         (statusDot.background as GradientDrawable).setColor(color)
+        statusText.setTextColor(color)
         statusText.text = strings.getString(label)
+        level.visibility = if (s.paused || s.scroll == SessionEngine.Scroll.AUTO) View.INVISIBLE else View.VISIBLE
+        pauseBtn.imageTintList = ColorStateList.valueOf(PrompterView.ACCENT)
         // The error text shows even with diagnostics off: the status row has room for one word only.
         val showDiag = app.settings.showDiagnostics || s.error != null
         if (showDiag != (diag.visibility == View.VISIBLE)) {
@@ -590,8 +601,7 @@ class OverlayController(private val context: Context, private val windowType: In
         }
         return LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, dp(10), dp(4))
-            visibility = View.GONE
+            setPadding(dp(8), 0, dp(8), dp(4))
             addView(
                 row(
                     tuneGroup(R.string.overlay_tune_font, { "$fontSp" }, { changeFont(-2) }, { changeFont(2) }),
@@ -627,8 +637,8 @@ class OverlayController(private val context: Context, private val windowType: In
         val title = strings.getString(R.string.settings_mirror_title)
         mirrorButton = TextView(context).apply {
             contentDescription = title
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 14f
+            typeface = resources.getFont(R.font.vazirmatn_bold)
             gravity = Gravity.CENTER
             maxLines = 2
             minHeight = dp(48)
@@ -665,8 +675,8 @@ class OverlayController(private val context: Context, private val windowType: In
         val name = strings.getString(caption)
         val valueView = TextView(context).apply {
             setTextColor(Color.WHITE)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+            textSize = 14f
+            typeface = resources.getFont(R.font.vazirmatn_bold)
             gravity = Gravity.CENTER
             minWidth = dp(34)
         }
@@ -679,25 +689,27 @@ class OverlayController(private val context: Context, private val windowType: In
             textSize = 18f
             gravity = Gravity.CENTER
             background = ripple()
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             setOnClickListener {
                 action()
                 tuneValues.forEach { it() }
             }
         }
         return LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             addView(TextView(context).apply {
                 text = name
-                setTextColor(Color.argb(170, 255, 255, 255))
-                textSize = 11f
-                maxLines = 1
-                setPadding(dp(4), 0, dp(2), 0)
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(step("−", strings.getString(R.string.stepper_cd_decrease, name), onMinus))
-            addView(valueView)
-            addView(step("+", strings.getString(R.string.stepper_cd_increase, name), onPlus))
+                typeface = resources.getFont(R.font.vazirmatn_medium)
+                setTextColor(Color.LTGRAY)
+                textSize = 12f
+            })
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(step("−", strings.getString(R.string.stepper_cd_decrease, name), onMinus))
+                addView(valueView)
+                addView(step("+", strings.getString(R.string.stepper_cd_increase, name), onPlus))
+            })
         }
     }
 
@@ -788,7 +800,7 @@ class OverlayController(private val context: Context, private val windowType: In
         contentDescription = strings.getString(description)
         scaleType = ImageView.ScaleType.CENTER
         background = ripple()
-        layoutParams = LinearLayout.LayoutParams(dp(38), dp(40))
+        layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
         setOnClickListener { onClick() }
     }
 
@@ -800,7 +812,7 @@ class OverlayController(private val context: Context, private val windowType: In
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         background = ripple()
-        layoutParams = LinearLayout.LayoutParams(dp(36), dp(40))
+        layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
         setOnClickListener { onClick() }
     }
 }
@@ -821,7 +833,7 @@ class LevelBar(context: Context) : View(context) {
     override fun onDraw(canvas: android.graphics.Canvas) {
         val r = height / 2f
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, bg)
-        fg.color = if (muted) Color.rgb(255, 80, 80) else Color.rgb(70, 215, 120)
+        fg.color = if (muted) Color.rgb(255, 146, 146) else PrompterView.ACCENT
         val w = if (muted) width.toFloat() else width * fraction
         if (w > 0f) canvas.drawRoundRect(0f, 0f, w, height.toFloat(), r, r, fg)
     }

@@ -99,7 +99,7 @@ class Settings(context: Context) {
         get() = prefs.getInt("maxWords", 7)
         set(v) = prefs.edit { putInt("maxWords", v) }
     var fontSp: Int
-        get() = prefs.getInt("fontSp", 26)
+        get() = prefs.getInt("fontSp", 28)
         set(v) = prefs.edit { putInt("fontSp", v) }
     var overlayLines: Int
         get() = prefs.getInt("overlayLines", 3)
@@ -134,7 +134,7 @@ class Settings(context: Context) {
 
     /** Background opacity of the floating window, percent. */
     var overlayAlpha: Int
-        get() = prefs.getInt("overlayAlpha", 72)
+        get() = prefs.getInt("overlayAlpha", 84)
         set(v) = prefs.edit { putInt("overlayAlpha", v) }
     var overlayY: Int
         get() = prefs.getInt("overlayY2", 0)
