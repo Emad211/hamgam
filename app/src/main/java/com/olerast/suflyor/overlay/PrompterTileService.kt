@@ -65,17 +65,41 @@ class PrompterTileService : TileService() {
 
 /** See-through activity started from the tile: asks for the microphone if needed, starts the session, closes. */
 class QuickStartActivity : ComponentActivity() {
+    private var rationaleBefore = false
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) start() else finishQuietly()
+        if (granted) {
+            App.instance.settings.micBlocked = false
+            start()
+        } else {
+            if (com.olerast.suflyor.permanentMicDenial(false, rationaleBefore,
+                    shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))) {
+                App.instance.settings.micBlocked = true
+            }
+            showReadiness()
+        }
+    }
+
+    private fun showReadiness() {
+        startActivity(Intent(this, MainActivity::class.java)
+            .setAction(MainActivity.ACTION_MIC_REQUIRED).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finishQuietly()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("micRationale", rationaleBefore)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        rationaleBefore = savedInstanceState?.getBoolean("micRationale")
+            ?: shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
         if (savedInstanceState != null) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             start()
         } else {
-            micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            if (App.instance.settings.micBlocked && !rationaleBefore) showReadiness()
+            else micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 

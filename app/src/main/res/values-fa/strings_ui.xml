@@ -246,4 +246,5 @@
     <string name="editor_discard_message">تغییرات شما ذخیره نشده است.</string>
     <string name="editor_discard_action">دور ریختن</string>
     <string name="mic_open_settings">باز کردن تنظیمات برنامه</string>
+    <string name="settings_mic_required">پنجرهٔ شناور برای دنبال کردن صدای شما به میکروفون نیاز دارد. دکمهٔ اجازه را بزنید و «هنگام استفاده از برنامه» را انتخاب کنید.</string>
 </resources>

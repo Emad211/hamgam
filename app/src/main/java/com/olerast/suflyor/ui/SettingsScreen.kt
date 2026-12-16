@@ -191,7 +191,7 @@ private fun ReadinessPage(readiness: Readiness, onRequestPermissions: () -> Unit
     ReadyRow(
         ok = readiness.mic,
         title = stringResource(R.string.settings_mic_title),
-        subtitle = stringResource(R.string.settings_mic_hint),
+        subtitle = stringResource(if (readiness.mic) R.string.settings_mic_hint else R.string.settings_mic_required),
         action = stringResource(R.string.settings_action_allow),
         onAction = onRequestPermissions,
     )

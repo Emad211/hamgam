@@ -558,6 +558,10 @@ class MainActivity : ComponentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         runCatching {
             when (intent.action) {
+                ACTION_MIC_REQUIRED -> {
+                    val page = Screen.Settings(SettingsPage.READINESS)
+                    if (backStack.last() != page) push(page)
+                }
                 Intent.ACTION_VIEW -> intent.data?.let(::importUri)
                 Intent.ACTION_SEND -> {
                     val stream = if (Build.VERSION.SDK_INT >= 33) {
@@ -784,6 +788,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val KEY_BACK_STACK = "backStack"
+        internal const val ACTION_MIC_REQUIRED = "com.emadbuilds.hamgam.MIC_REQUIRED"
         private const val EXTRA_SCREENSHOT_SCREEN = "screenshot_screen"
         private const val EXTRA_SCREENSHOT_READY = "screenshot_ready"
 

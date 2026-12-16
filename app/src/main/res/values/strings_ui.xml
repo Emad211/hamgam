@@ -256,4 +256,5 @@
     <string name="editor_discard_title">Discard changes?</string>
     <string name="editor_discard_message">Your changes have not been saved.</string>
     <string name="editor_discard_action">Discard</string>
+    <string name="settings_mic_required">The floating prompter needs microphone access to follow your voice. Tap Allow and choose “While using the app”.</string>
 </resources>
