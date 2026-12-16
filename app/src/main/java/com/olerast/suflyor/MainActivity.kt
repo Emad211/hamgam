@@ -18,7 +18,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import com.olerast.suflyor.data.PendingResults
-import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -126,11 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The UI is always dark: light system-bar icons regardless of the system theme.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         micRationaleBefore = savedInstanceState?.getBoolean("micRationale") ?: false
         savedInstanceState?.getStringArrayList(KEY_BACK_STACK)?.let { saved ->
@@ -149,7 +147,15 @@ class MainActivity : ComponentActivity() {
             }
         }
         readiness = checkReadiness()
-        setContent { SuflyorTheme { Root() } }
+        setContent {
+            val dark = isSystemInDarkTheme() || backStack.last() == Screen.Rehearsal
+            SideEffect {
+                val bars = WindowCompat.getInsetsController(window, window.decorView)
+                bars.isAppearanceLightStatusBars = !dark
+                bars.isAppearanceLightNavigationBars = !dark
+            }
+            SuflyorTheme(dark) { Root() }
+        }
         if (savedInstanceState == null) {
             handleIncoming(intent)
             app.scripts.whenReady { if (!isDestroyed) openScreenForScreenshot(intent) }

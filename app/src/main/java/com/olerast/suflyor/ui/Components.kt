@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,7 +62,7 @@ fun Ic(@DrawableRes res: Int, description: String?, modifier: Modifier = Modifie
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -92,7 +93,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.medium
     Surface(
         color = Palette.Surface,
         shape = shape,
@@ -100,7 +101,7 @@ fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: 
     ) { content() }
 }
 
-/** Big bottom action: filled amber for the one main action, dark for the rest. */
+/** Big bottom action: reserve the accent for the primary action. */
 @Composable
 fun ActionButton(
     text: String,
@@ -109,15 +110,15 @@ fun ActionButton(
     primary: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = MaterialTheme.shapes.medium
     val bg = if (primary) Palette.Accent else Palette.Surface
     val fg = if (primary) Palette.OnAccent else Palette.Text
     Row(
-        modifier.fillMaxWidth().height(58.dp).clip(shape).background(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape).background(bg).clickable(onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Ic(icon, null, tint = fg)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Text(text, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
@@ -140,7 +141,7 @@ private fun PillContent(text: String, highlighted: Boolean, interaction: Modifie
             // SurfaceHigh, not Surface: pills also sit on bottom sheets, whose background is Surface.
             .background(if (highlighted) Palette.AccentSoft else Palette.SurfaceHigh)
             .then(interaction)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
             text,
