@@ -26,7 +26,7 @@
 
     <string name="import_warning_pdf_paragraphs">پاراگراف‌ها از روی خطوط PDF بازسازی شدند — بررسی کنید متن درست تقسیم شده باشد.</string>
     <plurals name="import_warning_docx_tables">
-        <item quantity="one">این سند یک جدول دارد: خانه‌های آن به ترتیب و به صورت متن ساده نمایش داده می‌شوند.</item>
+        <item quantity="one">این سند %1$d جدول دارد: خانه‌های آن به ترتیب و به صورت متن ساده نمایش داده می‌شوند.</item>
         <item quantity="other">این سند %1$d جدول دارد: خانه‌های آن‌ها به ترتیب و به صورت متن ساده نمایش داده می‌شوند.</item>
     </plurals>
 

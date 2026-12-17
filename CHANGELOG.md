@@ -2,6 +2,11 @@
 
 All notable changes to Hamgam (and, below 1.0, to Suflyor, the app it is built on). Versions follow `versionName` in `app/build.gradle.kts`; each release's notes are taken from its section here.
 
+## 1.1 — Hamgam
+
+- Prevent stale editors from saving changes to the wrong document.
+- Improve the editor exit dialog on narrow screens and fix overlay spacing for right-to-left text.
+
 ## 1.0 — Hamgam
 
 First release of Hamgam by Emad Karimi, built on Suflyor 0.18.
