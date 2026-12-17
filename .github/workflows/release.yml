@@ -48,6 +48,7 @@ jobs:
             # Only the reviewed pre-migration tag may use the new signing workflow.
             [[ "$RELEASE_TAG" == v1.1 && "$commit" == b333b850540190899dd4406af5c145a351c5c76a ]] || exit 1
             git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+            [[ "$(git rev-parse --verify "refs/tags/lite-$RELEASE_TAG^{commit}")" == "$commit" ]] || exit 1
           else
             [[ "$commit" == "$GITHUB_SHA" ]] || exit 1
           fi
@@ -175,7 +176,8 @@ jobs:
           prerelease: true
           make_latest: false
           tag_name: lite-${{ env.RELEASE_TAG }}
-          target_commitish: ${{ env.RELEASE_COMMIT }}
+          # The manual build already has both tags. Do not retarget the draft.
+          target_commitish: ${{ github.event_name == 'push' && env.RELEASE_COMMIT || '' }}
           name: Hamgam ${{ env.VERSION }} lite
           body_path: notes-lite.md
           files: |
